@@ -1,0 +1,126 @@
+name: CI/CD para Proyecto Python
+
+on:
+  push:
+    branches:
+      - master  # Se ejecuta cuando hay push a esta rama
+    paths:
+      - 'version.txt'  # Solo se ejecuta si cambia este archivo
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: 📥 Clonar repositorio
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.PERSONAL_TOKEN_TOOL_DEVELOPER_SB }}
+
+      - name: 🐍 Configurar Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.12'
+
+      - name: 📝 Verificar versión de Python
+        run: python --version
+        shell: bash
+
+      - name: 📦 Crear entorno virtual y actualizar pip correctamente
+        run: |
+          python -m pip install --upgrade pip  # Primero actualiza pip globalmente
+          python -m venv venv  # Luego crea el entorno virtual
+          venv/Scripts/python -m pip install --upgrade pip  # Ahora sí se puede actualizar dentro del entorno virtual
+        shell: bash
+
+      - name: 📦 Instalar dependencias en entorno virtual
+        run: |
+          venv/Scripts/python -m pip install -r requirements.txt
+          venv/Scripts/python -m pip install pyinstaller==6.12.0
+          venv/Scripts/pyinstaller --version  # Verifica la versión de PyInstaller
+          venv/Scripts/python -m pip freeze  # Muestra las dependencias instaladas
+          venv/Scripts/python --version # Verifica la versión de Python
+        shell: bash
+
+      - name: 🛠️ Copiar .env.example a .env
+        run: cp .env.example .env
+        shell: bash
+
+      - name: 🔑 Inyectar Credenciales Seguras al .env
+        env:
+          MY_GH_TOKEN: ${{ secrets.PERSONAL_TOKEN_TOOL_DEVELOPER_SB }}
+          MY_SECRET_KEY: ${{ secrets.SECRET_KEY_TOOL_DEVELOPER_SB }}
+          MY_ADMIN_PWD: ${{ secrets.ADMIN_PWD_TOOL_DEVELOPER_SB }}
+          MY_PAQ_LINK: ${{ secrets.PAQ_LINK_TOOL_DEVELOPER_SB }}
+        run: |
+          sed -i '/GH_TOKEN/d' .env
+          sed -i '/SECRET_KEY/d' .env
+          sed -i '/ADMIN_PWD/d' .env
+          sed -i '/PAQ_LINK/d' .env
+          echo "GH_TOKEN=$MY_GH_TOKEN" >> .env
+          echo "SECRET_KEY=$MY_SECRET_KEY" >> .env
+          echo "ADMIN_PWD=$MY_ADMIN_PWD" >> .env
+          echo "PAQ_LINK=$MY_PAQ_LINK" >> .env
+          echo "Credenciales inyectadas al .env"
+        shell: bash
+
+      - name: 🐛 Verificar GH_TOKEN en entorno
+        run: cat .env | grep GH_TOKEN
+        shell: bash
+
+      - name: 🧹 Limpiar caché y archivos generados
+        run: rm -rf build dist
+        shell: bash
+
+      - name: 🛠️ Crear ejecutable con PyInstaller
+        run: |
+          venv/Scripts/pyinstaller ToolsDeveloperSB.spec
+        shell: bash
+
+      - name: 📂 Verificar que el ejecutable fue generado
+        run: |
+          if [ -f "dist/ToolsDeveloperSB.exe" ]; then
+            echo "El ejecutable fue generado correctamente."
+          else
+            echo "Error: No se encontró el ejecutable." && exit 1
+          fi
+        shell: bash
+
+      - name: 🐛 Leer y formatear tag_name
+        id: tag_name
+        shell: pwsh
+        run: |
+          $version = (Get-Content version.txt) -replace "`n", "" -replace " ", ""
+          $tag_name = "v$version"
+          Write-Output "Versión leída de version.txt: $version"
+          Write-Output "Tag_name generado: $tag_name"
+          echo "tag_name=$tag_name" >> $env:GITHUB_OUTPUT
+
+      - name: 🏷️ Crear tag en el repositorio
+        shell: pwsh
+        run: |
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+          git tag ${{ steps.tag_name.outputs.tag_name }}
+          git push origin ${{ steps.tag_name.outputs.tag_name }}
+
+      - name: 🚀 Crear Release en GitHub
+        id: create_release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.PERSONAL_TOKEN_TOOL_DEVELOPER_SB }}
+        with:
+          tag_name: ${{ steps.tag_name.outputs.tag_name }}
+          release_name: Release ${{ steps.tag_name.outputs.tag_name }}
+          draft: false
+          prerelease: false
+
+      - name: ⬆️ Subir ejecutable al Release
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.PERSONAL_TOKEN_TOOL_DEVELOPER_SB }}
+        with:
+          upload_url: ${{ steps.create_release.outputs.upload_url }}
+          asset_path: ./dist/ToolsDeveloperSB.exe
+          asset_name: ToolsDeveloperSB.exe
+          asset_content_type: application/octet-stream
