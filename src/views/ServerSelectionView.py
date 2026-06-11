@@ -176,19 +176,27 @@ class ServerSelectionView(ctk.CTkToplevel):
                     )
                     controller.server = self.controller.server
                     
-                    # Instanciar primero la nueva vista para verificar que no falle
-                    new_view = view_cls(controller)
-                    
-                    # Si no falló, destruimos la ventana actual y asignamos la nueva
+                    # Primero destruimos la ventana actual para evitar que sea tomada como 'master'
+                    # implícito en CustomTkinter y se destruya la nueva vista al cerrar esta.
                     self.destroy()
-                    self.controller.active_child_view = new_view
+                    
+                    try:
+                        new_view = view_cls(controller)
+                        self.controller.active_child_view = new_view
+                    except Exception as view_err:
+                        import logging, traceback
+                        logging.getLogger(__name__).error(
+                            "Error al instanciar vista '%s': %s\n%s",
+                            self.action_type, view_err, traceback.format_exc()
+                        )
+                        ToastNotification.show_error("Error", f"No se pudo abrir la vista: {view_err}")
                 except Exception as e:
                     import logging, traceback
                     logging.getLogger(__name__).error(
-                        "Error al abrir vista '%s': %s\n%s",
+                        "Error al crear controlador '%s': %s\n%s",
                         self.action_type, e, traceback.format_exc()
                     )
-                    ToastNotification.show_error("Error", f"No se pudo abrir la vista: {e}")
+                    ToastNotification.show_error("Error", f"No se pudo crear el controlador: {e}")
                     self._reset_button()
         else:
             ToastNotification.show_error("Error de conexión", error_msg)
