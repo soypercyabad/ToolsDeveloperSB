@@ -1,21 +1,3 @@
-# Novedades - Versión 1.8.15
-
-## 🚀 Mejoras y Seguridad
-
-- **Seguridad en Repositorio**: Eliminación de datos sensibles del historial de Git y del archivo `.env.example`, implementando inyección segura de secretos a través de GitHub Actions.
-- **Flujo de CI/CD Modernizado**: Actualización del archivo de configuración del flujo de integración para utilizar secretos cifrados nativos de GitHub.
-
-## 🐛 Correcciones
-
-- **Corrección de Bloqueo al Conectar**: Se solucionó un problema en la vista de selección de servidor (`ServerSelectionView.py`) donde la interfaz se quedaba permanentemente en "Conectando..." en caso de error o de ausencia de variables críticas como `PAQ_LINK`. Ahora el botón de conexión se restablece correctamente y se muestra el mensaje de error correspondiente.
-- **Solución a Ventanas Invisibles en Producción**: 
-  - Se reordenó la destrucción de la ventana de selección de servidor (`ServerSelectionView`) para que ocurra *antes* de instanciar la nueva vista, evitando que CustomTkinter la considere como 'master' y la destruya automáticamente.
-  - Se mantuvo una referencia de la vista en `LaunchView` para evitar que el recolector de basura (garbage collector) de Python elimine y cierre la ventana de `OrigenPedidoView` de forma inmediata al abrirla.
-- **Validación de Versiones Robusta**: Corrección de posibles errores de tipo estático y excepciones por referencias nulas en el módulo de validación de versión (`validateVersion.py`).
-- **Codificación de Consola Segura**: Reemplazo de caracteres Unicode como el checkmark en los prints del sistema por sus equivalentes ASCII (`[OK]` y `[ERROR]`), previniendo errores de decodificación `UnicodeEncodeError` en terminales de Windows estándar.
-
----
-
 # Novedades - Versión 1.8.12
 
 ## ✨ Lo Nuevo
