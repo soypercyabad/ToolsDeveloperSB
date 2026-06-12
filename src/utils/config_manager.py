@@ -44,10 +44,27 @@ class ConfigManager:
             self._servers_cache = servers
             return servers
 
+        # Fallback a la configuración empaquetada en el ejecutable (.exe)
+        servers = self._read_bundled_config()
+        if servers:
+            self._servers_cache = servers
+            return servers
+
         # Fallback a los defaults (el diccionario quemado en config.py)
         servers = self._get_env_defaults()
         self._servers_cache = servers
         return servers
+
+    def _read_bundled_config(self):
+        try:
+            from utils.path import PathHelper
+            bundled_path = Path(PathHelper.resource_path("config/servers.bin"))
+            if bundled_path.exists():
+                encrypted_bytes = bundled_path.read_bytes()
+                return self._decrypt_data(encrypted_bytes)
+        except Exception as e:
+            print(f"[ConfigManager] Error leyendo configuración empaquetada: {e}")
+        return None
 
     def save_servers(self, servers_dict):
         """Guarda la configuración en GitHub y en local."""
