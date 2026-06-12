@@ -23,6 +23,4 @@ requests>=2.33.0
 setuptools==80.9.0
 tkcalendar==1.6.1
 urllib3>=2.7.0
-tkinterweb==4.25.3
-tkinterweb-tkhtml==2.1.1
 

@@ -7,7 +7,7 @@ a = Analysis(
     ['src\\app.py'],
     pathex=[],
     binaries=[],
-    datas=[('fursona.ico', '.'), ('.env', '.'), ('images', 'images'), ('fonts', 'fonts'), ('version.txt', '.'), ('CHANGELOG.md', '.')] + babel_datas,
+    datas=[('fursona.ico', '.'), ('.env', '.'), ('images', 'images'), ('fonts', 'fonts'), ('version.txt', '.'), ('CHANGELOG.md', '.'), ('config/servers.bin', 'config')] + babel_datas,
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

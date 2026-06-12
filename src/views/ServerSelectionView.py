@@ -166,38 +166,50 @@ class ServerSelectionView(ctk.CTkToplevel):
         self._stop_connecting_animation()
 
         if success:
-            view_cls = ControllerFactory.get_view(self.action_type)
-            if view_cls:
-                try:
-                    controller = ControllerFactory.create_controller(
-                        self.action_type,
-                        self.controller.server,
-                        self.controller.username
-                    )
-                    controller.server = self.controller.server
-                    
-                    # Primero destruimos la ventana actual para evitar que sea tomada como 'master'
-                    # implícito en CustomTkinter y se destruya la nueva vista al cerrar esta.
-                    self.destroy()
-                    
+            try:
+                view_cls = ControllerFactory.get_view(self.action_type)
+                if view_cls:
                     try:
-                        new_view = view_cls(controller)
-                        self.controller.active_child_view = new_view
-                    except Exception as view_err:
+                        controller = ControllerFactory.create_controller(
+                            self.action_type,
+                            self.controller.server,
+                            self.controller.username
+                        )
+                        controller.server = self.controller.server
+                        
+                        # Primero destruimos la ventana actual para evitar que sea tomada como 'master'
+                        # implícito en CustomTkinter y se destruya la nueva vista al cerrar esta.
+                        self.destroy()
+                        
+                        try:
+                            new_view = view_cls(controller)
+                            self.controller.active_child_view = new_view
+                        except Exception as view_err:
+                            import logging, traceback
+                            logging.getLogger(__name__).error(
+                                "Error al instanciar vista '%s': %s\n%s",
+                                self.action_type, view_err, traceback.format_exc()
+                            )
+                            ToastNotification.show_error("Error", f"No se pudo abrir la vista: {view_err}")
+                    except Exception as e:
                         import logging, traceback
                         logging.getLogger(__name__).error(
-                            "Error al instanciar vista '%s': %s\n%s",
-                            self.action_type, view_err, traceback.format_exc()
+                            "Error al crear controlador '%s': %s\n%s",
+                            self.action_type, e, traceback.format_exc()
                         )
-                        ToastNotification.show_error("Error", f"No se pudo abrir la vista: {view_err}")
-                except Exception as e:
-                    import logging, traceback
-                    logging.getLogger(__name__).error(
-                        "Error al crear controlador '%s': %s\n%s",
-                        self.action_type, e, traceback.format_exc()
-                    )
-                    ToastNotification.show_error("Error", f"No se pudo crear el controlador: {e}")
+                        ToastNotification.show_error("Error", f"No se pudo crear el controlador: {e}")
+                        self._reset_button()
+                else:
+                    ToastNotification.show_error("Error", f"Vista no encontrada para la acción: {self.action_type}")
                     self._reset_button()
+            except Exception as import_err:
+                import logging, traceback
+                logging.getLogger(__name__).error(
+                    "Error al importar/obtener vista '%s': %s\n%s",
+                    self.action_type, import_err, traceback.format_exc()
+                )
+                ToastNotification.show_error("Error de Importación", f"No se pudo cargar la vista: {import_err}")
+                self._reset_button()
         else:
             ToastNotification.show_error("Error de conexión", error_msg)
             self._reset_button()

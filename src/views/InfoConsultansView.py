@@ -14,12 +14,6 @@ from utils.path import PathHelper
 from utils.helpers import Helpers
 from views.components.DataTable import DataTable
 from views.components.ToastNotification import ToastNotification
-# pyrefly: ignore [missing-import]
-import tkinterweb.utilities
-# Override obsolete 2006 User-Agent to bypass security/WAF blocks (resolving the 'Oops' error on SomosBelcorp)
-tkinterweb.utilities.HEADERS["User-Agent"] = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-# pyrefly: ignore [missing-import]
-from tkinterweb import HtmlFrame
 
 
 
