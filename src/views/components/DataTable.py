@@ -13,7 +13,7 @@ class DataTable(ctk.CTkFrame):
       horizontal desaparece y las columnas se expanden para ocupar todo el ancho disponible.
     """
 
-    def __init__(self, master, on_right_click=None, h_scroll=True, **kwargs):
+    def __init__(self, master, on_right_click=None, h_scroll=True, show_checkboxes=False, **kwargs):
         # ── CONFIGURACIÓN DEL CONTENEDOR EXTERIOR ──
         kwargs.setdefault("fg_color", Theme.INPUT_BG)
         kwargs.setdefault("border_color", Theme.INPUT_BORDER)
@@ -28,6 +28,7 @@ class DataTable(ctk.CTkFrame):
 
         self.on_right_click = on_right_click
         self._h_scroll = h_scroll   # Flag: ¿usamos scroll horizontal o frame fijo?
+        self.show_checkboxes = show_checkboxes
         self.headers   = []
         self.data      = []
         self.col_widths = []
@@ -141,8 +142,12 @@ class DataTable(ctk.CTkFrame):
         if not data or not headers:
             return
 
-        self.headers = headers
-        self.data    = data
+        if self.show_checkboxes:
+            self.headers = [""] + list(headers)
+            self.data    = [[False] + list(row) for row in data]
+        else:
+            self.headers = list(headers)
+            self.data    = [list(row) for row in data]
         self.col_weights = col_weights
 
         # Refresca geometría antes de medir strings
@@ -176,21 +181,63 @@ class DataTable(ctk.CTkFrame):
     #  Render interno
     # ─────────────────────────────────────────────────────────
     def _render_table(self):
-        # 1. Limpiar el Canvas
+        # 1. Limpiar el Canvas y destruir widgets de cabecera anteriores
         self.data_canvas.delete("all")
+        for widget in self.header_inner.winfo_children():
+            widget.destroy()
         
         scaling = self._get_widget_scaling()
         
         # 2. Renderizar Cabecera (Sigue siendo CTk para estética)
         for c_idx, header in enumerate(self.headers):
-            lbl = ctk.CTkLabel(
-                self.header_inner, text=str(header),
-                text_color="#FFFFFF", fg_color="transparent",
-                width=int(self.col_widths[c_idx] / scaling), height=40,
-                font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=12)
-            )
-            lbl.grid(row=0, column=c_idx)
-            lbl.grid_propagate(False)
+            if self.show_checkboxes and c_idx == 0:
+                # Determinar si todos los elementos están seleccionados
+                all_checked = len(self.data) > 0 and all(row[0] for row in self.data)
+                
+                # Usar un Canvas nativo para dibujar el checkbox de cabecera,
+                # alineado exactamente igual que los de las filas de datos.
+                chk_canvas_w = self.col_widths[c_idx]
+                chk_canvas = tk.Canvas(
+                    self.header_inner, width=int(chk_canvas_w / scaling), height=40,
+                    bg=Theme.PURPLE_HEADER, highlightthickness=0, bd=0
+                )
+                chk_canvas.grid(row=0, column=c_idx, padx=(6, 0))
+                
+                # Usar el ancho real en píxeles del canvas para centrar
+                box_size = 14
+                cx = int(chk_canvas_w / scaling) / 2
+                cy = 20  # Centro vertical (height=40 / 2)
+                x1 = cx - box_size / 2
+                y1 = cy - box_size / 2
+                x2 = cx + box_size / 2
+                y2 = cy + box_size / 2
+                
+                chk_canvas.create_rectangle(
+                    x1, y1, x2, y2,
+                    outline="#FFFFFF", width=1.5, fill=Theme.PURPLE_HEADER if not all_checked else "#FFFFFF",
+                    tags="header_chk_bg"
+                )
+                if all_checked:
+                    chk_canvas.create_line(
+                        x1 + 3, cy, cx - 1, y2 - 3,
+                        fill=Theme.PURPLE_HEADER, width=2, tags="header_chk_mark"
+                    )
+                    chk_canvas.create_line(
+                        cx - 1, y2 - 3, x2 - 2, y1 + 3,
+                        fill=Theme.PURPLE_HEADER, width=2, tags="header_chk_mark"
+                    )
+                
+                chk_canvas.bind("<Button-1>", lambda e: self._on_header_checkbox_toggle())
+                self._header_chk_canvas = chk_canvas
+            else:
+                lbl = ctk.CTkLabel(
+                    self.header_inner, text=str(header),
+                    text_color="#FFFFFF", fg_color="transparent",
+                    width=int(self.col_widths[c_idx] / scaling), height=40,
+                    font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=12)
+                )
+                lbl.grid(row=0, column=c_idx)
+                lbl.grid_propagate(False)
 
         # 3. Calcular Región de Scroll
         total_h = len(self.data) * self._row_height
@@ -198,7 +245,6 @@ class DataTable(ctk.CTkFrame):
         self.data_canvas.configure(scrollregion=(0, 0, total_w, total_h))
 
         # Determinar si el scrollbar vertical es necesario (auto-ocultar)
-        # Medimos el alto de main_container que siempre está al día con el redimensionado de las pestañas
         container_h = self.main_container.winfo_height()
         if container_h <= 10:
             try:
@@ -233,7 +279,34 @@ class DataTable(ctk.CTkFrame):
             for c_idx, val in enumerate(row):
                 w = self.col_widths[c_idx]
                 
-                if isinstance(val, ctk.CTkImage):
+                if self.show_checkboxes and c_idx == 0:
+                    # Dibujar casilla de verificación centrada en la celda
+                    box_size = int(14 * scaling)
+                    cx = x_curr + (w / 2)
+                    cy = y_center
+                    x1 = cx - box_size / 2
+                    y1 = cy - box_size / 2
+                    x2 = cx + box_size / 2
+                    y2 = cy + box_size / 2
+                    
+                    self.data_canvas.create_rectangle(
+                        x1, y1, x2, y2,
+                        outline="#888888", width=1, fill="#FFFFFF",
+                        tags=(f"row_{r_idx}", "row_chk", f"chk_bg_{r_idx}")
+                    )
+                    if val:  # Si está marcado (True)
+                        # Dibujar el check
+                        self.data_canvas.create_line(
+                            x1 + 3, cy, cx - 1, y2 - 3,
+                            fill=Theme.PURPLE_HEADER, width=2,
+                            tags=(f"row_{r_idx}", "row_chk", f"chk_check_{r_idx}")
+                        )
+                        self.data_canvas.create_line(
+                            cx - 1, y2 - 3, x2 - 2, y1 + 3,
+                            fill=Theme.PURPLE_HEADER, width=2,
+                            tags=(f"row_{r_idx}", "row_chk", f"chk_check_{r_idx}")
+                        )
+                elif isinstance(val, ctk.CTkImage):
                     # Convertir el PIL Image dentro de CTkImage a PhotoImage nativo
                     try:
                         from PIL import Image, ImageTk
@@ -255,14 +328,10 @@ class DataTable(ctk.CTkFrame):
                         img = None
 
                     if img:
-                        # 1) Crear o limpiar la lista de referencias
                         if not hasattr(self.data_canvas, "_image_refs"):
                             self.data_canvas._image_refs = []
-                        
-                        # 2) Agregar la referencia para evitar el garbage collection
                         self.data_canvas._image_refs.append(img)
 
-                        # 3) Dibujar la imagen en el canvas 
                         self.data_canvas.create_image(
                             x_curr + (w / 2),
                             y_center,
@@ -271,7 +340,6 @@ class DataTable(ctk.CTkFrame):
                         )
                 else:
                     str_val = str(val) if val is not None else ""
-                    # Texto centrado en la celda
                     self.data_canvas.create_text(
                         x_curr + (w / 2), y_center,
                         text=str_val, fill=text_color, font=font_b,
@@ -320,14 +388,38 @@ class DataTable(ctk.CTkFrame):
         row_idx = int(canvas_y // self._row_height)
         
         if 0 <= row_idx < len(self.data):
+            if self.show_checkboxes:
+                canvas_x = self.data_canvas.canvasx(event.x)
+                if canvas_x <= self.col_widths[0]:
+                    # Toggle selection
+                    self.data[row_idx][0] = not self.data[row_idx][0]
+                    self._render_table()
+                    return
+            
             row_data = self.data[row_idx]
-            # En Windows el clic derecho es Button-3
-            # Pero algunos sistemas triggerean Motion + Click
+            if self.show_checkboxes:
+                row_data = row_data[1:]
+                
             if self.on_right_click:
                 self.on_right_click(event, row_data)
 
+    def _on_header_checkbox_toggle(self):
+        # Determinar estado actual: si todos están marcados, desmarcar; sino, marcar todos
+        all_checked = len(self.data) > 0 and all(row[0] for row in self.data)
+        new_state = not all_checked
+        for row in self.data:
+            row[0] = new_state
+        self._render_table()
+
+    def get_selected_rows(self):
+        if not self.show_checkboxes:
+            return self.data
+        return [row[1:] for row in self.data if row[0]]
+
     def _handle_right_click(self, event, row_data):
         if self.on_right_click:
+            if self.show_checkboxes:
+                row_data = row_data[1:]
             self.on_right_click(event, row_data)
 
     def _adjust_column_widths_to_width(self, canvas_w):
@@ -335,52 +427,61 @@ class DataTable(ctk.CTkFrame):
         if not self.headers:
             return
 
+        scaling = self._get_widget_scaling()
+        chk_w = int(40 * scaling) if self.show_checkboxes else 0
+        effective_canvas_w = max(10, canvas_w - chk_w)
+
+        # Usar las cabeceras y datos reales (excluyendo el checkbox si está activo) para el cálculo
+        calc_headers = self.headers[1:] if self.show_checkboxes else self.headers
+        calc_data = [row[1:] for row in self.data] if self.show_checkboxes else self.data
+
         # Si se especificaron pesos para las columnas (estilo Figma), calcular proporcionalmente
         if hasattr(self, "col_weights") and self.col_weights:
             total_weight = sum(self.col_weights)
             normalized_weights = [w / total_weight for w in self.col_weights]
             
             if self._h_scroll:
-                # Si h_scroll es True, aseguramos un ancho mínimo para que las columnas no se compriman
-                # y puedan generar scroll horizontal si el contenedor es estrecho.
                 min_total_width = total_weight * 11
-                effective_w = max(canvas_w, min_total_width)
+                effective_w = max(effective_canvas_w, min_total_width)
             else:
-                effective_w = canvas_w
+                effective_w = effective_canvas_w
 
-            self.col_widths = [int(w * effective_w) for w in normalized_weights]
+            col_widths = [int(w * effective_w) for w in normalized_weights]
             
-            # Corregir pequeños errores de redondeo en la última columna
-            diff = effective_w - sum(self.col_widths)
-            if diff != 0 and len(self.col_widths) > 0:
-                self.col_widths[-1] += diff
-            return
+            diff = effective_w - sum(col_widths)
+            if diff != 0 and len(col_widths) > 0:
+                col_widths[-1] += diff
+        else:
+            font_h  = ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=12)
+            font_b  = ctk.CTkFont(family=Theme.FONT_REGULAR,  size=12)
+            PADDING = 30
+            raw_widths = []
 
-        font_h  = ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=12)
-        font_b  = ctk.CTkFont(family=Theme.FONT_REGULAR,  size=12)
-        PADDING = 30
-        raw_widths = []
+            for c_idx, header in enumerate(calc_headers):
+                w_head     = font_h.measure(str(header)) + PADDING
+                w_max_data = 10
 
-        for c_idx, header in enumerate(self.headers):
-            w_head     = font_h.measure(str(header)) + PADDING
-            w_max_data = 10
+                for row in calc_data:
+                    val = str(row[c_idx]) if row[c_idx] is not None else ""
+                    w   = font_b.measure(val) + PADDING
+                    if w > w_max_data:
+                        w_max_data = w
 
-            for row in self.data:
-                val = str(row[c_idx]) if row[c_idx] is not None else ""
-                w   = font_b.measure(val) + PADDING
-                if w > w_max_data:
-                    w_max_data = w
+                raw_widths.append(max(w_head, w_max_data))
 
-            raw_widths.append(max(w_head, w_max_data))
+            total_content   = sum(raw_widths)
+            col_widths = raw_widths.copy()
 
-        total_content   = sum(raw_widths)
-        self.col_widths = raw_widths.copy()
+            if total_content < effective_canvas_w:
+                extra   = effective_canvas_w - total_content
+                add_per = extra / len(calc_headers)
+                for i in range(len(col_widths)):
+                    col_widths[i] += add_per
 
-        if total_content < canvas_w:
-            extra   = canvas_w - total_content
-            add_per = extra / len(self.headers)
-            for i in range(len(self.col_widths)):
-                self.col_widths[i] += add_per
+        if self.show_checkboxes:
+            self.col_widths = [chk_w] + [int(w) for w in col_widths]
+        else:
+            self.col_widths = [int(w) for w in col_widths]
 
     def _on_configure(self, event):
         """Se ejecuta automáticamente cuando la tabla cambia de tamaño o pasa de oculta a visible."""

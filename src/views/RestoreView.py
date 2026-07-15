@@ -162,14 +162,17 @@ class RestoreView(ctk.CTkToplevel):
         ).pack(side="right", padx=(10, 0))
 
         # ── TABLA (componente reutilizable DataTable) ──
-        self.table = DataTable(content, h_scroll=False)
+        self.table = DataTable(content, h_scroll=False, show_checkboxes=True)
         self.table.pack(fill="both", expand=True, pady=(0, 8))
 
     # ════════════════════════════════════════════════════════
     #  BACKEND LOGIC
     # ════════════════════════════════════════════════════════
-    def _show_result(self, message: str, color: str):
-        self.status_label.configure(text=message, text_color=color)
+    def _show_result(self, message: str, color: str = None):
+        if color:
+            self.status_label.configure(text=message, text_color=color)
+        else:
+            self.status_label.configure(text=message)
 
     def ejecutar_script(self):
         self._show_result("⏳ Cargando datos...", "#397BB3")
@@ -228,8 +231,9 @@ class RestoreView(ctk.CTkToplevel):
             ToastNotification.show_error("Error de Exportación", f"Error al exportar: {result}")
 
     def _export_to_image(self):
-        if not self._results_data:
-            self._show_result("❌ No hay datos para exportar", "#D50260")
+        selected_rows = self.table.get_selected_rows()
+        if not selected_rows:
+            self._show_result("❌ Seleccione al menos una fila", "#D50260")
             return
 
         file_path = filedialog.asksaveasfilename(
@@ -246,8 +250,9 @@ class RestoreView(ctk.CTkToplevel):
             col_widths  = [150, 150, 150, 150, 150]
             row_height  = 30
             padding     = 10
+            title_height = 40
             total_width  = sum(col_widths) + padding * 2
-            total_height = (len(self._results_data) + 1) * row_height + padding * 2
+            total_height = (len(selected_rows) + 1) * row_height + padding * 2 + title_height
 
             img  = Image.new("RGB", (total_width, total_height), color="white")
             draw = ImageDraw.Draw(img)
@@ -255,8 +260,9 @@ class RestoreView(ctk.CTkToplevel):
             try:
                 font      = ImageFont.truetype("arial.ttf",   12)
                 font_bold = ImageFont.truetype("arialbd.ttf", 12)
+                font_title = ImageFont.truetype("arialbd.ttf", 16)
             except Exception:
-                font = font_bold = ImageFont.load_default()
+                font = font_bold = font_title = ImageFont.load_default()
 
             header_bg    = (100, 54, 171)
             header_fg    = (255, 255, 255)
@@ -265,7 +271,15 @@ class RestoreView(ctk.CTkToplevel):
             text_color   = (0, 0, 0)
             border_color = (200, 200, 200)
 
-            y, x = padding, padding
+            ambiente = Helpers.get_text_server(self.controller.server)
+            title_text = f"Restore BD - {ambiente}"
+            bb_title = draw.textbbox((0, 0), title_text, font=font_title)
+            draw.text(
+                ((total_width - (bb_title[2] - bb_title[0])) // 2, padding),
+                title_text, fill=(0, 0, 0), font=font_title
+            )
+
+            y, x = padding + title_height, padding
             for i, col_name in enumerate(self.HEADERS):
                 draw.rectangle([x, y, x + col_widths[i], y + row_height], fill=header_bg)
                 bb = draw.textbbox((0, 0), col_name, font=font_bold)
@@ -276,7 +290,7 @@ class RestoreView(ctk.CTkToplevel):
                 x += col_widths[i]
             y += row_height
 
-            for row_idx, row_data in enumerate(self._results_data):
+            for row_idx, row_data in enumerate(selected_rows):
                 x  = padding
                 bg = row_bg_even if row_idx % 2 == 0 else row_bg_odd
                 for i, cell in enumerate(row_data):
