@@ -225,7 +225,11 @@ class OfertaFinalView(ctk.CTkToplevel):
         self.results_tab1_box.pack(fill="both", expand=True, pady=(0, 4))
         self.results_tab1_box.pack_propagate(False)  # Evita que el contenedor enccoja/crezca
 
-        self.table_tab1 = DataTable(self.results_tab1_box, h_scroll=False)
+        self.table_tab1 = DataTable(
+            self.results_tab1_box, 
+            h_scroll=False,
+            on_right_click=lambda ev, row: self._show_context_menu(ev, row, self.table_tab1.headers)
+        )
         self.table_tab1.pack(fill="both", expand=True)
 
     # ════════════════════════════════════════════════════════
@@ -446,8 +450,13 @@ class OfertaFinalView(ctk.CTkToplevel):
         self.btn_buscar_consultoras.configure(state="normal")
         if consultoras:
             headers = ["Cod. Usuario", "Cod. Consultora", "Segmento ID", "Meta"]
-            # Convertimos la tupla/lista en un simple listado para el loader
-            formatted = [list(row) for row in consultoras]
+            # Convertimos la tupla/lista en un simple listado para el loader, formateamos y agregamos el símbolo de moneda a la Meta
+            formatted = []
+            for row in consultoras:
+                row_list = [format_value(val) for val in row]
+                if len(row_list) > 3 and row_list[3] != "NULL":
+                    row_list[3] = f"$ {row_list[3]}"
+                formatted.append(row_list)
             self.table_tab1.load_data(headers, formatted)
             self._show_status(f"✔ Búsqueda completada ({len(consultoras)} registros).", Theme.GREEN_BTN)
             ToastNotification.show_success("Éxito", f"{len(consultoras)} consultoras listadas.")
@@ -592,3 +601,36 @@ class OfertaFinalView(ctk.CTkToplevel):
         self.consultora_entry.delete(0, "end")
         self.campania_tab2.delete(0, "end")
         self.consultora_entry.focus()
+
+    # ════════════════════════════════════════════════════════
+    #  MENÚ CONTEXTUAL (clic derecho)
+    # ════════════════════════════════════════════════════════
+    def _show_context_menu(self, event, row_values, headers):
+        menu = tk.Menu(
+            self, tearoff=0,
+            bg=Theme.INPUT_BG,
+            fg=Theme.TEXT,
+            activebackground="#E0D4F0",
+            activeforeground=Theme.TEXT,
+            font=(Theme.FONT_REGULAR, 10),
+            bd=1,
+            relief="solid"
+        )
+        vals_list = list(row_values)
+        cell_value = vals_list[0] if vals_list else ""
+        
+        # Copiar solo la celda seleccionada (o primera celda)
+        menu.add_command(label="Copiar valor", command=lambda: self._copy_cell(cell_value))
+
+        # Copiar toda la fila con sus cabeceras
+        headers_text = "\t".join(headers)
+        row_text = "\t".join(str(v) for v in vals_list)
+        full_text = f"{headers_text}\n{row_text}"
+        menu.add_command(label="Copiar fila", command=lambda: self._copy_cell(full_text))
+
+        menu.tk_popup(event.x_root, event.y_root)
+
+    def _copy_cell(self, value):
+        self.clipboard_clear()
+        self.clipboard_append(str(value))
+        self._show_status("📋 Copiado al portapapeles", "#397BB3")
