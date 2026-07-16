@@ -1,4 +1,5 @@
 from controllers.DevopsController import DevopsController
+from controllers.AwsSecretsController import AwsSecretsController
 from controllers.OfertaFinalController import OfertaFinalController
 from controllers.OrigenPedidoController import OrigenPedidoController
 from controllers.ReservaController import ReservaController
@@ -27,6 +28,7 @@ class ControllerFactory:
         "Multi":     MultiOrderController,
         "Origen":    OrigenPedidoController,   # no necesita server/user
         "DevOps":    DevopsController,
+        "AWSSecrets": AwsSecretsController,
         "Reserva":   ReservaController,
         "Upselling": OfertaFinalController,
         "Contratos": ContratosController,
@@ -36,7 +38,7 @@ class ControllerFactory:
     }
 
     # action_type que no requieren server/username (aceptan 0 args)
-    _NO_SERVER = {"Origen"}
+    _NO_SERVER = {"Origen", "AWSSecrets"}
 
     @staticmethod
     def create_controller(action_type: str, server: str = "", username: str = ""):
@@ -61,6 +63,7 @@ class ControllerFactory:
         from views.MultiOrderView import MultiOrderView
         from views.OrigenPedidoView import OrigenPedidoView
         from views.DevopsView import DevopsView
+        from views.AwsSecretsView import AwsSecretsView
         from views.ReservaView import ReservaView
         from views.OfertaFinalView import OfertaFinalView
         from views.ContratosView import ContratosView
@@ -75,6 +78,7 @@ class ControllerFactory:
             "Multi":     MultiOrderView,
             "Origen":    OrigenPedidoView,
             "DevOps":    DevopsView,
+            "AWSSecrets": AwsSecretsView,
             "Reserva":   ReservaView,
             "Upselling": OfertaFinalView,
             "Contratos": ContratosView,

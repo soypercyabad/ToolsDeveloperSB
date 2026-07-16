@@ -104,6 +104,10 @@ class ServerSelectionController:
         print("Abriendo DevOps")
         self._active_view = ServerSelectionView(self.parent, self, "DevOps")
 
+    def open_aws_secrets(self):
+        print("Abriendo AWS Secrets")
+        self._active_view = LaunchView("AWSSecrets")
+
     def open_log_reserva(self):
         print("Abriendo Log Reserva")
         self._active_view = ServerSelectionView(self.parent, self, "Reserva")
