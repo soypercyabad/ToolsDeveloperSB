@@ -11,6 +11,9 @@ from utils.helpers import Helpers
 from utils.theme import Theme
 from utils.validateVersion import ValidateVersion
 from views.components.ToastNotification import ToastNotification
+from PIL import Image
+from utils.path import PathHelper
+
 
 
 class AwsSecretsView(ctk.CTkToplevel):
@@ -40,8 +43,30 @@ class AwsSecretsView(ctk.CTkToplevel):
 
         self._build_ui()
         self.after(100, lambda: Helpers.center_window(self))
-
     def _build_ui(self):
+        # Cargar iconos
+        self._ctk_images = []
+        try:
+            pil_img_copy = Image.open(PathHelper.resource_path("images/icon/copy-white.png"))
+            self._copy_icon = ctk.CTkImage(light_image=pil_img_copy, dark_image=pil_img_copy, size=(18, 18))
+            self._ctk_images.append(self._copy_icon)
+        except Exception:
+            self._copy_icon = None
+
+        try:
+            pil_img_save = Image.open(PathHelper.resource_path("images/icon/save.png"))
+            self._save_icon = ctk.CTkImage(light_image=pil_img_save, dark_image=pil_img_save, size=(18, 18))
+            self._ctk_images.append(self._save_icon)
+        except Exception:
+            self._save_icon = None
+
+        try:
+            pil_img_edit = Image.open(PathHelper.resource_path("images/edit-white.png"))
+            self._edit_icon = ctk.CTkImage(light_image=pil_img_edit, dark_image=pil_img_edit, size=(18, 18))
+            self._ctk_images.append(self._edit_icon)
+        except Exception:
+            self._edit_icon = None
+
         self.grid_rowconfigure(2, weight=1)
         self.grid_columnconfigure(0, weight=1)
 
@@ -241,6 +266,7 @@ class AwsSecretsView(ctk.CTkToplevel):
             command=self._on_env_change,
         )
         self.env_selector.grid(row=3, column=0, sticky="ew", padx=18, pady=(0, 8))
+        self._update_env_selector_text_colors()
 
         self.selection_status_label = ctk.CTkLabel(
             filters_card,
@@ -337,11 +363,11 @@ class AwsSecretsView(ctk.CTkToplevel):
 
         self.copy_button = ctk.CTkButton(
             buttons_row,
-            text="Copiar",
-            width=90,
+            text="",
+            image=self._copy_icon,
+            width=36,
             height=36,
             corner_radius=8,
-            font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=14),
             fg_color=Theme.BLUE_BTN,
             hover_color=Theme.BLUE_BTN_HOVER,
             state="disabled",
@@ -351,11 +377,11 @@ class AwsSecretsView(ctk.CTkToplevel):
 
         self.edit_button = ctk.CTkButton(
             buttons_row,
-            text="Editar",
-            width=90,
+            text="",
+            image=self._edit_icon,
+            width=36,
             height=36,
             corner_radius=8,
-            font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=14),
             fg_color=Theme.TEAL_BTN,
             hover_color=Theme.TEAL_BTN_HOVER,
             state="disabled",
@@ -365,11 +391,11 @@ class AwsSecretsView(ctk.CTkToplevel):
 
         self.update_button = ctk.CTkButton(
             buttons_row,
-            text="Actualizar",
-            width=100,
+            text="",
+            image=self._save_icon,
+            width=36,
             height=36,
             corner_radius=8,
-            font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=14),
             fg_color=Theme.GREEN_BTN,
             hover_color=Theme.GREEN_BTN_HOVER,
             state="disabled",
@@ -565,6 +591,7 @@ class AwsSecretsView(ctk.CTkToplevel):
         envs = self.controller.get_env_options(domain)
         self.env_selector.configure(values=envs, state="normal")
         self.env_selector.set(envs[0])
+        self._update_env_selector_text_colors()
         self.selection_status_label.configure(
             text=f"Dominio activo: {domain}",
             text_color="#6B7280",
@@ -572,8 +599,18 @@ class AwsSecretsView(ctk.CTkToplevel):
         self._refresh_secret_groups(envs[0])
 
     def _on_env_change(self, env: str):
+        self._update_env_selector_text_colors()
         if self.selected_domain:
             self._refresh_secret_groups(env)
+
+    def _update_env_selector_text_colors(self):
+        current_val = self.env_selector.get()
+        if hasattr(self.env_selector, "_buttons_dict"):
+            for val, btn in self.env_selector._buttons_dict.items():
+                if val == current_val:
+                    btn.configure(text_color="#FFFFFF")
+                else:
+                    btn.configure(text_color=Theme.TEXT)
 
     def _refresh_secret_groups(self, env: str):
         try:
@@ -682,7 +719,7 @@ class AwsSecretsView(ctk.CTkToplevel):
         copy_enabled = True
         edit_enabled = result["is_json"]
         self._set_action_buttons(copy=copy_enabled, edit=edit_enabled, update=False)
-        self.edit_button.configure(text="Editar")
+        self.edit_button.configure(fg_color=Theme.TEAL_BTN, hover_color=Theme.TEAL_BTN_HOVER)
         self._configure_editor_state("disabled")
 
         if result["is_json"]:
@@ -739,7 +776,7 @@ class AwsSecretsView(ctk.CTkToplevel):
         self.is_edit_mode = not self.is_edit_mode
         if self.is_edit_mode:
             self._configure_editor_state("normal")
-            self.edit_button.configure(text="Bloquear")
+            self.edit_button.configure(fg_color=Theme.FG_ACCENT, hover_color="#4F2E95")
             self.editor_status_label.configure(
                 text="Modo edición activo. El botón Actualizar se habilita al detectar cambios válidos.",
                 text_color="#0F766E",
@@ -751,7 +788,7 @@ class AwsSecretsView(ctk.CTkToplevel):
             self.editor_text.focus_set()
         else:
             self._configure_editor_state("disabled")
-            self.edit_button.configure(text="Editar")
+            self.edit_button.configure(fg_color=Theme.TEAL_BTN, hover_color=Theme.TEAL_BTN_HOVER)
             self._refresh_update_button_state()
             self.editor_status_label.configure(
                 text="Edición bloqueada. Puedes volver a habilitarla con el botón Editar.",
@@ -815,7 +852,7 @@ class AwsSecretsView(ctk.CTkToplevel):
             ToastNotification.show_error("JSON inválido", "El contenido editado no es un JSON válido.")
             return
 
-        self.update_button.configure(text="Actualizando...", state="disabled")
+        self.update_button.configure(state="disabled")
         self.edit_button.configure(state="disabled")
         self.copy_button.configure(state="disabled")
         self.footer_status_label.configure(
@@ -841,9 +878,9 @@ class AwsSecretsView(ctk.CTkToplevel):
         self.original_secret_normalized = result["normalized_text"]
         self.current_secret_is_json = result["is_json"]
         self.is_edit_mode = False
-        self.edit_button.configure(text="Editar", state="normal")
+        self.edit_button.configure(fg_color=Theme.TEAL_BTN, hover_color=Theme.TEAL_BTN_HOVER, state="normal")
         self.copy_button.configure(state="normal")
-        self.update_button.configure(text="Actualizar", state="disabled")
+        self.update_button.configure(state="disabled")
         self._configure_editor_state("disabled")
         self._set_editor_text(result["display_text"])
         self.editor_status_label.configure(
@@ -859,7 +896,6 @@ class AwsSecretsView(ctk.CTkToplevel):
     def _on_update_secret_error(self, exc: Exception):
         self.edit_button.configure(state="normal")
         self.copy_button.configure(state="normal")
-        self.update_button.configure(text="Actualizar")
         self._refresh_update_button_state()
         message = str(exc) if isinstance(exc, AwsSecretsError) else "No se pudo actualizar el secreto."
         self.editor_status_label.configure(text=message, text_color="#B91C1C")
@@ -869,7 +905,7 @@ class AwsSecretsView(ctk.CTkToplevel):
     def _set_action_buttons(self, copy: bool, edit: bool, update: bool):
         self.copy_button.configure(state="normal" if copy else "disabled")
         self.edit_button.configure(state="normal" if edit else "disabled")
-        self.update_button.configure(text="Actualizar", state="normal" if update else "disabled")
+        self.update_button.configure(state="normal" if update else "disabled")
 
     def _configure_editor_state(self, state: str):
         self._editor_state = "normal" if state == "normal" else "disabled"
@@ -907,6 +943,7 @@ class AwsSecretsView(ctk.CTkToplevel):
         self._show_credentials_form()
         self._set_domains_enabled(False)
         self.env_selector.configure(values=["-"], state="disabled")
+        self._update_env_selector_text_colors()
         self._clear_secret_list()
         self._reset_secret_detail()
         self.region_label.configure(text="Región AWS pendiente de validar")
@@ -952,5 +989,5 @@ class AwsSecretsView(ctk.CTkToplevel):
         )
         self._set_editor_text("")
         self._configure_editor_state("disabled")
-        self.edit_button.configure(text="Editar")
+        self.edit_button.configure(fg_color=Theme.TEAL_BTN, hover_color=Theme.TEAL_BTN_HOVER)
         self._set_action_buttons(copy=False, edit=False, update=False)

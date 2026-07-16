@@ -64,10 +64,6 @@ jobs:
           echo "Credenciales inyectadas al .env"
         shell: bash
 
-      - name: 🐛 Verificar GH_TOKEN en entorno
-        run: cat .env | grep GH_TOKEN
-        shell: bash
-
       - name: 🧹 Limpiar caché y archivos generados
         run: rm -rf build dist
         shell: bash
