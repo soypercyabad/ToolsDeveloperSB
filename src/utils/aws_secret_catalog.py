@@ -120,7 +120,7 @@ class AwsSecretCatalog:
 
         filtered_groups = []
         for group in groups:
-            if env not in group["allowed_envs"]:
+            if env.lower() not in group["allowed_envs"]:
                 continue
 
             expanded_items = [cls._expand_env(item, env) for item in group["items"]]
@@ -131,7 +131,7 @@ class AwsSecretCatalog:
 
     @staticmethod
     def _expand_env(secret_id: str, env: str) -> str:
-        return secret_id.replace("{env}", env)
+        return secret_id.replace("{env}", env.lower())
 
     @staticmethod
     def _clean_header(line: str) -> str:
