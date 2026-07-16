@@ -1,9 +1,12 @@
 from __future__ import annotations
 
+import logging
 import threading
 import tkinter as tk
 
 import customtkinter as ctk
+
+logger = logging.getLogger(__name__)
 
 from controllers.AwsSecretsController import AwsSecretsController
 from models.AwsSecretsModel import AwsSecretsAuthorizationError, AwsSecretsError
@@ -738,6 +741,7 @@ class AwsSecretsView(ctk.CTkToplevel):
         )
 
     def _on_load_secret_error(self, secret_id: str, exc: Exception):
+        logger.exception("Error al consultar el secreto '%s' en AWS", secret_id)
         self.current_secret_id = ""
         self.current_secret_is_json = False
         self.original_secret_normalized = ""
@@ -894,6 +898,7 @@ class AwsSecretsView(ctk.CTkToplevel):
         ToastNotification.show_success("Actualización exitosa", "El secreto se actualizó correctamente.")
 
     def _on_update_secret_error(self, exc: Exception):
+        logger.exception("Error al actualizar el secreto '%s' en AWS", self.current_secret_id)
         self.edit_button.configure(state="normal")
         self.copy_button.configure(state="normal")
         self._refresh_update_button_state()
