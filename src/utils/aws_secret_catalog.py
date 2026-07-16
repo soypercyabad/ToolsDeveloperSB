@@ -17,8 +17,8 @@ class AwsSecretCatalog:
     _FFVV_FILE = "Secre_FFVV.MD"
 
     _ENV_OPTIONS = {
-        DOMAIN_SB: ["ts", "qa", "ppr", "pprfix"],
-        DOMAIN_FFVV: ["stage", "qa", "ppr"],
+        DOMAIN_SB: ["TS", "QA", "PPR", "PPRFIX"],
+        DOMAIN_FFVV: ["Stage", "QA", "PPR"],
     }
 
     _FFVV_BLOCK_ENVS = {

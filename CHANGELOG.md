@@ -1,6 +1,10 @@
-# Novedades - Versión 1.8.12
+# Novedades - Versión 1.8.19
 
 ## ✨ Lo Nuevo
+
+- **Módulo AWS Secrets**: Nueva herramienta para buscar, visualizar y modificar secretos directamente en AWS Secrets Manager.
+
+- **Módulo Restore**: Se mejoró la exportación de datos en formato imagen. Anteriormente, se exportaba la tabla completa; ahora, mediante casillas de selección, el usuario puede elegir únicamente las filas que desea incluir en la exportación.
 
 - **Módulo Info Consultoras (Datos de Consultora)**: Nueva interfaz moderna con pestañas dinámicas para consultar Datos, Estado, Cuenta, Facturado, Paquete Documentario y Pedido.
 
@@ -20,6 +24,8 @@
 
 
 ## 🚀 Mejoras
+
+- **Mejoras de Seguridad**: Se realizaron mejoras en la seguridad de la aplicación.
 
 - **Arquitectura Vista-Controlador**: Refactorización del proyecto hacia clases modulares para mejorar mantenimiento, escalabilidad y organización del código.
 
