@@ -11,6 +11,7 @@ class Config:
     DB_DRIVER = os.getenv("DB_DRIVER")
     GH_TOKEN = os.getenv("GH_TOKEN")
     SECRET_KEY = os.getenv("SECRET_KEY")
+    AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
     ADMIN_PWD = os.getenv("ADMIN_PWD") # Contraseña por defecto si no está en el .env
     SERVERS = None # Se poblará dinámicamente
 

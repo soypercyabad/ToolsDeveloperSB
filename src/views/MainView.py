@@ -83,6 +83,7 @@ class MainView(ctk.CTkFrame):
             # ("Multi\nPedido",           self.controller.open_multi_order,       "multipedio.png"),
             ("Origen\nPedido",            self.controller.open_origen_pedido,     "origenpedido.png"),
             ("DevOps",                    self.controller.open_devops,            "devops.png"),
+            ("AWS\nSecrets",              self.controller.open_aws_secrets,       "BaseData.png"),
             ("Log\nReserva",              self.controller.open_log_reserva,       "logreserva.png"),
             ("Upselling\nOft. Final",     self.controller.oferta_final,           "upselling.png"),
             ("Contratos\nsin firma",      self.controller.open_contratos,         "contrato.png"),
