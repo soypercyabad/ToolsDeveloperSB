@@ -103,10 +103,13 @@ class ChangelogView(ctk.CTkToplevel):
         # Configurar tags internos para simular formato Markdown
         # Se expone el widget interno de Tkinter para inyectarle parámetros tipográficos puros
         _txt = self.text_widget._textbox
-        _txt.tag_configure("section", font=(Theme.FONT_SEMIBOLD, 11, "bold"), foreground="#D50260", spacing1=18, spacing3=8)
-        _txt.tag_configure("bullet", font=(Theme.FONT_REGULAR, 11), foreground="#333333", lmargin1=20, lmargin2=38, spacing1=2)
-        _txt.tag_configure("bullet_symbol", font=(Theme.FONT_SEMIBOLD, 11), foreground="#5936AA", lmargin1=20, lmargin2=38, spacing1=2)
-        _txt.tag_configure("bullet_title", font=(Theme.FONT_SEMIBOLD, 11), foreground="#5936AA", lmargin1=20, lmargin2=38, spacing1=2)
+        _txt.tag_configure("version", font=(Theme.FONT_EXTRABOLD, 15), foreground=Theme.FG_ACCENT, spacing1=24, spacing3=4)
+        _txt.tag_configure("date", font=(Theme.FONT_REGULAR, 11), foreground="#777777", spacing1=2, spacing3=14)
+        _txt.tag_configure("category", font=(Theme.FONT_SEMIBOLD, 12, "bold"), foreground=Theme.FG_BADGE, spacing1=16, spacing3=8)
+        _txt.tag_configure("item_title", font=(Theme.FONT_SEMIBOLD, 11), foreground=Theme.TEXT, spacing1=10, spacing3=2)
+        _txt.tag_configure("item_desc", font=(Theme.FONT_REGULAR, 11), foreground="#444444", spacing1=2, spacing3=10, lmargin1=10, lmargin2=10)
+        _txt.tag_configure("bullet_symbol", font=(Theme.FONT_SEMIBOLD, 11), foreground=Theme.FG_ACCENT, lmargin1=20, lmargin2=32, spacing1=2, spacing3=2)
+        _txt.tag_configure("bullet_desc", font=(Theme.FONT_REGULAR, 11), foreground="#444444", lmargin1=32, lmargin2=32, spacing1=2, spacing3=4)
         _txt.tag_configure("normal", font=(Theme.FONT_REGULAR, 11), foreground="#333333")
 
     def _load_changelog(self):
@@ -160,32 +163,41 @@ class ChangelogView(ctk.CTkToplevel):
         """Itera el markdown y lo inyecta a los tags correspondientes del texto visual"""
         lines = content.split('\n')
         
+        expecting_date = False
+        
         for line in lines:
             line = line.rstrip()
             
-            if line.startswith('# '):
-                # Ya no sobreescribimos el título principal dinámico
-                pass
-            
-            elif line.startswith('## '):
-                section_text = line[3:].strip()
-                self.text_widget.insert(tk.END, section_text + '\n', "section")
-            
-            elif line.startswith('- '):
-                item_text = line[2:]
-                self.text_widget.insert(tk.END, '•  ', "bullet_symbol")
-                if ':' in item_text:
-                    title_part, desc_part = item_text.split(':', 1)
-                    title_part = title_part.replace('**', '') # Quitar negrita literal
-                    desc_part = desc_part.replace('**', '')
-                    self.text_widget.insert(tk.END, title_part + ':', "bullet_title")
-                    self.text_widget.insert(tk.END, desc_part + '\n', "bullet")
-                else:
-                    item_text = item_text.replace('**', '')
-                    self.text_widget.insert(tk.END, item_text + '\n', "bullet")
-            
-            elif line.strip() == '':
+            # Ignorar líneas vacías
+            if not line.strip():
                 continue
+            
+            if line.startswith('# '):
+                version_text = line[2:].strip()
+                self.text_widget.insert(tk.END, version_text + '\n', "version")
+                expecting_date = True
+                
+            elif expecting_date:
+                # La línea inmediatamente después del título de versión es la fecha
+                self.text_widget.insert(tk.END, line.strip() + '\n', "date")
+                expecting_date = False
+                
+            elif line.startswith('## '):
+                category_text = line[3:].strip()
+                self.text_widget.insert(tk.END, category_text + '\n', "category")
+                
+            elif line.startswith('### '):
+                item_title = line[4:].strip()
+                self.text_widget.insert(tk.END, item_title + '\n', "item_title")
+                
+            elif line.startswith('- ') or line.startswith('• '):
+                bullet_text = line[2:].strip()
+                self.text_widget.insert(tk.END, "•  ", "bullet_symbol")
+                # Permitimos formato negrita simple dentro del bullet
+                bullet_text = bullet_text.replace('**', '')
+                self.text_widget.insert(tk.END, bullet_text + '\n', "bullet_desc")
+                
             else:
-                if line.strip():
-                    self.text_widget.insert(tk.END, line + '\n', "normal")
+                # Texto normal o párrafo descriptivo
+                normal_text = line.replace('**', '')
+                self.text_widget.insert(tk.END, normal_text + '\n', "item_desc")

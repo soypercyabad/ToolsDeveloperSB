@@ -1,64 +1,45 @@
-# Novedades - Versión 1.8.19
+# ToolsDeveloperSB 1.8.20
+17 de Julio, 2026
 
-## ✨ Lo Nuevo
+## 🚀 Mejoras y Correcciones
+* **AWS Secrets Manager:** Ajustes y correcciones en la carga y selección de entornos.
 
-- **Módulo AWS Secrets**: Nueva herramienta para buscar, visualizar y modificar secretos directamente en AWS Secrets Manager.
+# ToolsDeveloperSB 1.8.19
+13 de Julio, 2026
 
-- **Módulo Restore**: Se mejoró la exportación de datos en formato imagen. Anteriormente, se exportaba la tabla completa; ahora, mediante casillas de selección, el usuario puede elegir únicamente las filas que desea incluir en la exportación.
+## ✨ Novedades
+* **AWS Secrets Manager:** Módulo para buscar, visualizar y modificar secretos directamente.
+* **Restore Selectivo:** Posibilidad de seleccionar filas específicas para exportar como imagen.
+* **Información Consultoras:** Nueva interfaz con pestañas dinámicas (Datos, Estado, Facturado, etc.).
+* **Gestión de Pedidos:** Nueva vista interactiva con eliminación segura por campaña.
+* **Módulos Adicionales:** Incorporación de las herramientas Admin Permisos, Upselling y visualización de logs en Vista Reserva.
+* **Actualizador Automático:** Sistema de actualización en segundo plano con barra de progreso.
+* **Notificaciones Toast:** Alertas modernas no bloqueantes integradas.
+* **Nuevo Diseño Unificado:** Rediseño visual premium con tipografía Poppins y CustomTkinter.
 
-- **Módulo Info Consultoras (Datos de Consultora)**: Nueva interfaz moderna con pestañas dinámicas para consultar Datos, Estado, Cuenta, Facturado, Paquete Documentario y Pedido.
-
-- **Consulta y Gestión de Pedidos**: Nueva vista con visualización detallada en múltiples tablas y opción para eliminar pedidos de forma segura por campaña.
-
-- **Módulo Upselling**: Nueva funcionalidad integrada para gestionar y visualizar campañas de Upselling directamente desde la herramienta.
-
-- **Módulo Admin Permisos**: Nueva administración de permisos de usuarios por perfil y base de datos, con carga asíncrona y validación previa de datos.
-
-- **Vista Reserva**: Nueva sección para revisar logs de reservas realizadas por usuarios.
-
-- **Actualizador Automático Premium**: Nueva experiencia de actualización con interfaz de progreso, descarga automática y reinicio de la aplicación sin pasos adicionales.
-
-- **Sistema de Notificaciones Toast**: Implementación de notificaciones modernas no bloqueantes para mostrar mensajes de éxito, advertencia y error.
-
-- **Nuevo Diseño Unificado (Theme Premium)**: Rediseño visual completo basado en CustomTkinter con estilos centralizados, tipografía Poppins, nuevos colores, componentes reutilizables e íconos renovados.
-
-
-## 🚀 Mejoras
-
-- **Mejoras de Seguridad**: Se realizaron mejoras en la seguridad de la aplicación.
-
-- **Arquitectura Vista-Controlador**: Refactorización del proyecto hacia clases modulares para mejorar mantenimiento, escalabilidad y organización del código.
-
-- **Componente de Tabla Unificado (DataTable)**: Nuevo motor optimizado para carga rápida de datos, mejor rendimiento con grandes volúmenes de registros, soporte de eventos y desplazamiento fluido.
-
-- **Gestión Dinámica y Segura de Servidores**: Centralización de conexiones a bases de datos y entornos, incluyendo cifrado del archivo de configuración y reintentos automáticos ante fallos temporales.
-
-- **Sistema de Logging y Diagnóstico**: Registro centralizado de eventos de la aplicación en entorno local (%APPDATA%) con rotación de archivos para facilitar soporte y depuración.
-
-- **Botón "Copiar SQL" en múltiples vistas**: Nuevo acceso rápido para copiar consultas SQL al portapapeles con confirmación mediante notificación toast.
-
-- **Mejor experiencia Multiventana**:
-  - Centrado inteligente en configuraciones multimonitor.
-  - Mejor manejo de ventanas emergentes y diálogos.
-  - Prevención de clics accidentales mediante overlays internos.
-
-- **Optimización visual del Menú Principal**: Actualización de tarjetas, estilos e íconos de módulos con recursos de mayor calidad.
-
-- **Optimización de Compilación y Distribución**: Mejoras en el flujo CI/CD, empaquetado con PyInstaller y administración del archivo.
-
+## 🚀 Mejoras y Rendimiento
+* **Arquitectura MVC:** Refactorización modular de todo el código para facilitar mantenimiento.
+* **DataTable Optimizado:** Nuevo motor de tablas con carga asíncrona rápida y desplazamiento fluido.
+* **Conexión de Servidores:** Centralización y cifrado seguro de credenciales de bases de datos.
+* **Sistema de Diagnóstico:** Registro centralizado de logs rotativos de la aplicación.
+* **Experiencia de Usuario:** Botón para copiar SQL al portapapeles y mejor soporte para configuraciones multimonitor.
+* **Compilación:** Mejoras generales de empaquetado y distribución.
 
 ## 🐛 Correcciones
+* Solucionado el posicionamiento de alertas toast en pantallas con escalado (125%).
+* Eliminado parpadeo visual negro al redimensionar ventanas.
+* Corregido bug que ocultaba diálogos emergentes detrás de la ventana principal.
+* Corrección en la carga inicial de fuentes e íconos locales.
 
-- Solucionado problema de posicionamiento y visibilidad de notificaciones toast en pantallas con escalado al 125%.
+# ToolsDeveloperSB 1.8.18
+10 de Julio, 2026
 
-- Eliminados parpadeos visuales ("black screens") al redimensionar la aplicación.
+## 🚀 Mejoras y Correcciones
+* **Módulo Restore:** Mejoras en la exportación por filas.
+* **Seguridad:** Ajustes generales de seguridad y cifrado.
 
-- Corregidos casos donde ventanas modales podían quedar ocultas detrás de la ventana principal.
+# ToolsDeveloperSB 1.8.17
+03 de Julio, 2026
 
-- Eliminadas notificaciones duplicadas al exportar información desde algunas vistas.
-
-- Corrección de carga de íconos.
-
-- Ajustes en carga de tipografías y recursos visuales.
-
-- Limpieza de dependencias obsoletas, código redundante y optimizaciones generales para mejorar estabilidad y rendimiento.
+## 🚀 Mejoras y Correcciones
+* **Carga Inicial:** Mejoras en tiempos de carga y depuración de dependencias obsoletas.
