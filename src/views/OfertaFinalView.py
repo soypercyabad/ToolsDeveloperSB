@@ -228,7 +228,7 @@ class OfertaFinalView(ctk.CTkToplevel):
         self.table_tab1 = DataTable(
             self.results_tab1_box, 
             h_scroll=False,
-            on_right_click=lambda ev, row: self._show_context_menu(ev, row, self.table_tab1.headers)
+            on_right_click=lambda ev, row, col_idx=None: self._show_context_menu(ev, row, self.table_tab1.headers, col_idx)
         )
         self.table_tab1.pack(fill="both", expand=True)
 
@@ -333,7 +333,7 @@ class OfertaFinalView(ctk.CTkToplevel):
 
         self.table_reserva = self._create_data_table(self.scroll_area, "Información de Reserva", h_scroll=True)
         self.table_popup = self._create_data_table(self.scroll_area, "Información Popup", h_scroll=True)
-        self.table_premio = self._create_data_table(self.scroll_area, "Premios de Oferta Final", h_scroll=False)
+        self.table_premio = self._create_data_table(self.scroll_area, "Premios de Oferta Final", h_scroll=True)
         self.table_rango = self._create_data_table(self.scroll_area, "Rango de Monto", h_scroll=False)
 
     def _create_data_table(self, parent, title, h_scroll=True):
@@ -351,7 +351,10 @@ class OfertaFinalView(ctk.CTkToplevel):
         wrapper.pack(fill="x", pady=(0, 12))
         wrapper.pack_propagate(False) # Bloquear tamaño fijo
 
-        table = DataTable(wrapper, h_scroll=h_scroll)
+        table = DataTable(
+            wrapper, h_scroll=h_scroll,
+            on_right_click=lambda ev, row, col_idx=None: self._on_subtable_right_click(ev, row, title, col_idx)
+        )
         table.pack(fill="both", expand=True)
         return table
 
@@ -605,7 +608,7 @@ class OfertaFinalView(ctk.CTkToplevel):
     # ════════════════════════════════════════════════════════
     #  MENÚ CONTEXTUAL (clic derecho)
     # ════════════════════════════════════════════════════════
-    def _show_context_menu(self, event, row_values, headers):
+    def _show_context_menu(self, event, row_values, headers, col_idx=None):
         menu = tk.Menu(
             self, tearoff=0,
             bg=Theme.INPUT_BG,
@@ -617,7 +620,10 @@ class OfertaFinalView(ctk.CTkToplevel):
             relief="solid"
         )
         vals_list = list(row_values)
-        cell_value = vals_list[0] if vals_list else ""
+        if col_idx is not None and 0 <= col_idx < len(vals_list):
+            cell_value = vals_list[col_idx]
+        else:
+            cell_value = vals_list[0] if vals_list else ""
         
         # Copiar solo la celda seleccionada (o primera celda)
         menu.add_command(label="Copiar valor", command=lambda: self._copy_cell(cell_value))
@@ -629,6 +635,21 @@ class OfertaFinalView(ctk.CTkToplevel):
         menu.add_command(label="Copiar fila", command=lambda: self._copy_cell(full_text))
 
         menu.tk_popup(event.x_root, event.y_root)
+
+    def _on_subtable_right_click(self, event, row, title, col_idx=None):
+        # Mapear título de la tabla con sus cabeceras
+        headers_map = {
+            "Información de Reserva": ["OfertaFinalEleccionID", "OfertaFinalGrupoConsultoraID",
+                "OfertaFinalPremioID", "IdRango", "MetaFinal", "MontoReserva",
+                "MontoPedido", "PedidoId", "FechaRegistro", "FechaModificacion"],
+            "Información Popup": ["MetaLograda", "MontoFinal", "MontoFaltante", "EntregaInmediata",
+                "MostrarPopupReserva", "MensajePopupReserva", "MensajeError"],
+            "Premios de Oferta Final": ["OfertaFinalPremioID", "CUV", "Nombre", "RutaImagen",
+                "Activo", "Precio"],
+            "Rango de Monto": ["OfertaFinalRangoID", "RangoInicial", "RangoFinal", "Incremental", "Descripcion"]
+        }
+        headers = headers_map.get(title, [])
+        self._show_context_menu(event, row, headers, col_idx)
 
     def _copy_cell(self, value):
         self.clipboard_clear()

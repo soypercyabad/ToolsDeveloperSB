@@ -100,6 +100,8 @@ class DataTable(ctk.CTkFrame):
         self.data_canvas.bind("<Motion>", self._on_mouse_move)
         self.data_canvas.bind("<Leave>", self._on_mouse_leave)
         self.data_canvas.bind("<Button-1>", self._on_canvas_click)
+        self.data_canvas.bind("<Button-3>", self._on_right_click_event)
+        self.data_canvas.bind("<Button-2>", self._on_right_click_event)
         self.data_canvas.bind("<MouseWheel>", self._on_mouse_wheel)
 
         self._hovered_row = -1
@@ -239,10 +241,14 @@ class DataTable(ctk.CTkFrame):
                 lbl.grid(row=0, column=c_idx)
                 lbl.grid_propagate(False)
 
-        # 3. Calcular Región de Scroll
+        # 3. Calcular Región de Scroll y Ancho Físico del Canvas
         total_h = len(self.data) * self._row_height
         total_w = sum(self.col_widths)
         self.data_canvas.configure(scrollregion=(0, 0, total_w, total_h))
+        
+        # Asignar ancho físico para que no colapse y el scroll horizontal funcione
+        canvas_w_phys = total_w if self._h_scroll else (self.main_container.winfo_width() or 750)
+        self.data_canvas.configure(width=int(canvas_w_phys / scaling))
 
         # Determinar si el scrollbar vertical es necesario (auto-ocultar)
         container_h = self.main_container.winfo_height()
@@ -416,11 +422,44 @@ class DataTable(ctk.CTkFrame):
             return self.data
         return [row[1:] for row in self.data if row[0]]
 
-    def _handle_right_click(self, event, row_data):
+    def _get_cell_coords(self, event):
+        canvas_y = self.data_canvas.canvasy(event.y)
+        row_idx = int(canvas_y // self._row_height)
+        
+        if not (0 <= row_idx < len(self.data)):
+            return -1, -1
+            
+        canvas_x = self.data_canvas.canvasx(event.x)
+        col_idx = -1
+        x_curr = 0
+        for idx, w in enumerate(self.col_widths):
+            if x_curr <= canvas_x < x_curr + w:
+                col_idx = idx
+                break
+            x_curr += w
+            
+        return row_idx, col_idx
+
+    def _on_right_click_event(self, event):
+        row_idx, col_idx = self._get_cell_coords(event)
+        if row_idx == -1:
+            return
+            
+        row_data = self.data[row_idx]
+        if self.show_checkboxes:
+            row_data = row_data[1:]
+            col_idx = max(0, col_idx - 1)
+            
         if self.on_right_click:
-            if self.show_checkboxes:
-                row_data = row_data[1:]
-            self.on_right_click(event, row_data)
+            import inspect
+            sig = inspect.signature(self.on_right_click)
+            params_count = len(sig.parameters)
+            
+            # Si acepta 3 o más parámetros, o acepta *args / **kwargs
+            if params_count >= 3 or any(p.kind == p.VAR_POSITIONAL for p in sig.parameters.values()):
+                self.on_right_click(event, row_data, col_idx)
+            else:
+                self.on_right_click(event, row_data)
 
     def _adjust_column_widths_to_width(self, canvas_w):
         """Mide la anchura cruda basada en el contenido y la expande proporcionalmente si cabe en el canvas."""
@@ -452,8 +491,10 @@ class DataTable(ctk.CTkFrame):
             if diff != 0 and len(col_widths) > 0:
                 col_widths[-1] += diff
         else:
-            font_h  = ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=12)
-            font_b  = ctk.CTkFont(family=Theme.FONT_REGULAR,  size=12)
+            import tkinter.font as tkfont
+            # Usar fuentes nativas de tkinter para medición 100% confiable y compatible
+            font_h = tkfont.Font(family="Arial", size=10, weight="bold")
+            font_b = tkfont.Font(family="Arial", size=10)
             PADDING = 30
             raw_widths = []
 
@@ -485,6 +526,10 @@ class DataTable(ctk.CTkFrame):
 
     def _on_configure(self, event):
         """Se ejecuta automáticamente cuando la tabla cambia de tamaño o pasa de oculta a visible."""
+        # Evitar procesar eventos de Configure que vengan de los widgets hijos (como los labels de la cabecera)
+        if str(event.widget) != str(self.main_container):
+            return
+
         new_w = event.width
         if new_w <= 10:
             return

@@ -253,7 +253,7 @@ class ContratosView(ctk.CTkToplevel):
     # ════════════════════════════════════════════════════════
     #  MENÚ CONTEXTUAL (clic derecho)
     # ════════════════════════════════════════════════════════
-    def _show_context_menu(self, event, row_values):
+    def _show_context_menu(self, event, row_values, col_idx=None):
         menu = Menu(
             self, tearoff=0,
             bg=Theme.INPUT_BG,
@@ -267,7 +267,10 @@ class ContratosView(ctk.CTkToplevel):
 
         # Los valores vienen como tupla — asignamos cabeceras para el copiado completo
         vals_list = list(row_values)
-        cell_value = vals_list[0] if vals_list else ""
+        if col_idx is not None and 0 <= col_idx < len(vals_list):
+            cell_value = vals_list[col_idx]
+        else:
+            cell_value = vals_list[0] if vals_list else ""
 
         menu.add_command(label="Copiar valor", command=lambda: self._copy_cell(cell_value))
 

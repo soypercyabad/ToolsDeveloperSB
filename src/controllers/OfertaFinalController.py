@@ -160,22 +160,16 @@ class OfertaFinalController(BaseController):
                 columns = [column[0] for column in cursor.description]
                 results["config_upselling"] = [dict(zip(columns, row)) for row in cursor.fetchall()]
                 cursor.nextset()
-                # Imprimir config_upselling
-                print("Config Upselling:", results["config_upselling"])
 
                 # Primera tabla: Premios
                 columns = [column[0] for column in cursor.description]
                 results["premios_oferta_final"] = [dict(zip(columns, row)) for row in cursor.fetchall()]
                 cursor.nextset()
-                # Imprimir premios_oferta_final
-                print("Premios Oferta Final:", results["premios_oferta_final"])
 
                 # Segunda tabla: Info Popup
                 columns = [column[0] for column in cursor.description]
                 results["info_popup"] = [dict(zip(columns, row)) for row in cursor.fetchall()]
                 cursor.nextset()
-                # Imprimir info_popup
-                print("Info Popup:", results["info_popup"])
 
                 # Tercera tabla: Participa
                 columns = [column[0] for column in cursor.description]
@@ -186,14 +180,10 @@ class OfertaFinalController(BaseController):
                 columns = [column[0] for column in cursor.description]
                 results["reserva"] = [dict(zip(columns, row)) for row in cursor.fetchall()]
                 cursor.nextset()
-                # Imprimir reserva
-                print("Reserva:", results["reserva"])
 
                 # Quinta tabla: Rango
                 columns = [column[0] for column in cursor.description]
                 results["rango"] = [dict(zip(columns, row)) for row in cursor.fetchall()]
-                # Imprimir rangos
-                print("Rangos:", results["rango"])
                 return results
 
         except DatabaseConnectionError as e:
