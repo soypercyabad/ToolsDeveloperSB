@@ -180,6 +180,25 @@ class DataTable(ctk.CTkFrame):
         self.data_canvas.yview_moveto(0)
 
     # ─────────────────────────────────────────────────────────
+    #  Refrescar layout (API pública para tabs ocultos)
+    # ─────────────────────────────────────────────────────────
+    def refresh_layout(self):
+        """Recalcula anchos de columna con el ancho real del contenedor.
+        Llamar después de que el widget pase de oculto a visible (ej: cambio de tab)."""
+        if not self.headers or not self.data:
+            return
+        self.update_idletasks()
+        w = self.main_container.winfo_width()
+        if w <= 10:
+            return
+        scrollbar_w = 0
+        if self.v_scrollbar.winfo_manager() == "pack":
+            scrollbar_w = self.v_scrollbar.winfo_width() or 16
+        self._adjust_column_widths_to_width(w - scrollbar_w)
+        self._render_table()
+        self._last_width = w
+
+    # ─────────────────────────────────────────────────────────
     #  Render interno
     # ─────────────────────────────────────────────────────────
     def _render_table(self):

@@ -452,8 +452,12 @@ class InfoConsultansView(ctk.CTkToplevel):
             text_color="#4A206A"
         )
         self.lbl_total_cta.pack(side="left", padx=(2, 12), pady=6)
-        self.table_cuenta = DataTable(frame, h_scroll=False, height=100)
-        self.table_cuenta.pack(fill="both", expand=True, pady=(5, 4))
+        table_wrapper = ctk.CTkFrame(frame, fg_color="transparent")
+        table_wrapper.pack(fill="both", expand=True, pady=(5, 4))
+        table_wrapper.pack_propagate(False)
+
+        self.table_cuenta = DataTable(table_wrapper, h_scroll=False)
+        self.table_cuenta.pack(fill="both", expand=True)
 
     def _create_tab_pedido_facturado(self):
         """Pestaña 4: Pedidos Facturados (Tabla)."""
@@ -461,8 +465,12 @@ class InfoConsultansView(ctk.CTkToplevel):
         self.frames["Pedido Facturado"] = frame
 
         # Tabla
-        self.table_facturado = DataTable(frame, h_scroll=False, height=100)
-        self.table_facturado.pack(fill="both", expand=True, pady=(5, 2))
+        table_wrapper = ctk.CTkFrame(frame, fg_color="transparent")
+        table_wrapper.pack(fill="both", expand=True, pady=(5, 2))
+        table_wrapper.pack_propagate(False)
+
+        self.table_facturado = DataTable(table_wrapper, h_scroll=False)
+        self.table_facturado.pack(fill="both", expand=True)
 
     def _create_tab_paq_documentario(self):
         """Pestaña 5: Paquete Documentario según diseño de Figma."""
@@ -762,6 +770,27 @@ class InfoConsultansView(ctk.CTkToplevel):
             else:
                 frame.pack_forget()
         self.update_idletasks()
+
+        # Refrescar DataTables después de que tkinter termine el layout
+        # (las tablas cargadas en tabs ocultos usaron un ancho fallback de 750px)
+        self.after(50, self._refresh_active_tab_tables)
+
+    def _refresh_active_tab_tables(self):
+        """Fuerza recálculo de anchos de columna en las tablas del tab activo."""
+        tables_map = {
+            "Estado Cuenta": ["table_cuenta"],
+            "Pedido Facturado": ["table_facturado"],
+            "Paq. Documentario": ["table_doc"],
+            "Pedido": [
+                "table_pedido_web", "table_pedido_web_detalle",
+                "table_pedido_web_detalle_desc", "table_pedido_web_set",
+                "table_pedido_web_set_detalle"
+            ],
+        }
+        for attr_name in tables_map.get(self.active_tab, []):
+            table = getattr(self, attr_name, None)
+            if table:
+                table.refresh_layout()
 
     # ─────────────────────────────────────────────────────────
     #  Búsqueda y Conectividad
