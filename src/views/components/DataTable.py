@@ -420,13 +420,6 @@ class DataTable(ctk.CTkFrame):
                     self.data[row_idx][0] = not self.data[row_idx][0]
                     self._render_table()
                     return
-            
-            row_data = self.data[row_idx]
-            if self.show_checkboxes:
-                row_data = row_data[1:]
-                
-            if self.on_right_click:
-                self.on_right_click(event, row_data)
 
     def _on_header_checkbox_toggle(self):
         # Determinar estado actual: si todos están marcados, desmarcar; sino, marcar todos
