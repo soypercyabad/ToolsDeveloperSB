@@ -1,6 +1,7 @@
 import tkinter as tk
 from tkinter import ttk, font as tkfont, filedialog
 from views.components.ToastNotification import ToastNotification
+from views.components.CustomMessageBox import CustomMessageBox
 import customtkinter as ctk
 from utils.helpers import Helpers
 import threading
@@ -12,6 +13,7 @@ from utils.validateVersion import ValidateVersion
 from utils.path import PathHelper
 from utils.formatValueTable import format_value
 from views.components.DataTable import DataTable
+from PIL import Image
 
 
 class OfertaFinalView(ctk.CTkToplevel):
@@ -30,6 +32,14 @@ class OfertaFinalView(ctk.CTkToplevel):
         self.current_version = ValidateVersion.get_app_version()
 
         self._tab_data = {"tab1": None, "tab2": None}
+        self._current_eleccion_id = None
+
+        try:
+            icon_path = PathHelper.resource_path("images/icon/delete.png")
+            pil_img = Image.open(icon_path)
+            self._delete_icon = ctk.CTkImage(light_image=pil_img, dark_image=pil_img, size=(14, 14))
+        except Exception:
+            self._delete_icon = None
 
         Theme.load_custom_fonts()
 
@@ -59,6 +69,47 @@ class OfertaFinalView(ctk.CTkToplevel):
             font=ctk.CTkFont(family=Theme.FONT_EXTRABOLD, size=24),
             text_color="#FFFFFF",
         ).pack(side="left", padx=24, pady=(10, 4))
+
+        # Icono de copiar SQL
+        try:
+            icon_path = PathHelper.resource_path("images/icon/copy.png")
+            pil_img = Image.open(icon_path)
+            copy_img = ctk.CTkImage(light_image=pil_img, dark_image=pil_img, size=(18, 18))
+        except Exception:
+            copy_img = None
+
+        # ── Círculo blanco
+        CIRCLE_SIZE = 32
+        copy_circle = ctk.CTkFrame(
+            header,
+            width=CIRCLE_SIZE,
+            height=CIRCLE_SIZE,
+            corner_radius=CIRCLE_SIZE // 2,
+            fg_color=Theme.WHITE,
+            cursor="hand2",
+        )
+        copy_circle.pack(side="right", padx=12, pady=6)
+        copy_circle.pack_propagate(False)
+
+        copy_icon = ctk.CTkLabel(
+            copy_circle,
+            text="" if copy_img else "📋",
+            image=copy_img,
+            fg_color="transparent",
+            cursor="hand2",
+        )
+        copy_icon.place(relx=0.5, rely=0.5, anchor="center")
+
+        # Hover: oscurecer el círculo al pasar el mouse
+        def _on_enter(e):
+            copy_circle.configure(fg_color="#D8D8D8")
+        def _on_leave(e):
+            copy_circle.configure(fg_color=Theme.WHITE)
+
+        for widget in (copy_circle, copy_icon):
+            widget.bind("<Button-1>", lambda e: self._copy_sql_to_clipboard())
+            widget.bind("<Enter>", _on_enter)
+            widget.bind("<Leave>", _on_leave)
 
         # ── CONTENT ──
         self.content = ctk.CTkFrame(self, fg_color="transparent")
@@ -333,14 +384,33 @@ class OfertaFinalView(ctk.CTkToplevel):
 
         self.table_reserva = self._create_data_table(self.scroll_area, "Información de Reserva", h_scroll=True)
         self.table_popup = self._create_data_table(self.scroll_area, "Información Popup", h_scroll=True)
-        self.table_premio = self._create_data_table(self.scroll_area, "Premios de Oferta Final", h_scroll=True)
+        self.table_premio = self._create_data_table(self.scroll_area, "Premios de Oferta Final", h_scroll=False)
         self.table_rango = self._create_data_table(self.scroll_area, "Rango de Monto", h_scroll=False)
 
     def _create_data_table(self, parent, title, h_scroll=True):
         """Crea un label de título y su DataTable nativo inmediatamente debajo."""
-        ctk.CTkLabel(parent, text=title,
-            font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=14), text_color=Theme.TEXT
-        ).pack(anchor="w", pady=(8, 4))
+        if title == "Información de Reserva":
+            # Contenedor horizontal para título y botón de borrar
+            header_row = ctk.CTkFrame(parent, fg_color="transparent")
+            header_row.pack(fill="x", pady=(8, 4))
+            
+            ctk.CTkLabel(header_row, text=title,
+                font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=14), text_color=Theme.TEXT
+            ).pack(side="left")
+            
+            # Botón eliminar (nace gris deshabilitado visualmente)
+            self.btn_delete_reserva = ctk.CTkButton(
+                header_row, text="Eliminar Reserva", height=24, width=130, corner_radius=6,
+                font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=11),
+                image=self._delete_icon, compound="left",
+                fg_color="#CCCCCC", hover_color="#BBBBBB", text_color="#888888",
+                state="disabled", command=self._delete_reserva_click
+            )
+            self.btn_delete_reserva.pack(side="right", padx=(0, 2))
+        else:
+            ctk.CTkLabel(parent, text=title,
+                font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=14), text_color=Theme.TEXT
+            ).pack(anchor="w", pady=(8, 4))
         
         # Le damos un contenedor de alto fijo a cada tabla dentro del scrollable frame principal
         if title == "Información Popup" or title == "Información de Reserva":
@@ -531,6 +601,14 @@ class OfertaFinalView(ctk.CTkToplevel):
             self.table_popup.load_data([], [])
             self.table_premio.load_data([], [])
             self.table_reserva.load_data([], [])
+            # Deshabilitar botón de eliminar en caso de error de consulta
+            self._current_grupo_consultora_id = None
+            self.btn_delete_reserva.configure(
+                state="disabled",
+                fg_color="#CCCCCC",
+                hover_color="#BBBBBB",
+                text_color="#888888"
+            )
             self.focus_force()
             return
         self._show_status("✔ Consulta exitosa.", Theme.GREEN_BTN)
@@ -562,24 +640,51 @@ class OfertaFinalView(ctk.CTkToplevel):
         headers = {
             "popup": ["MetaLograda", "MontoFinal", "MontoFaltante", "EntregaInmediata",
                 "MostrarPopupReserva", "MensajePopupReserva", "MensajeError"],
-            "premio": ["OfertaFinalPremioID", "CUV", "Nombre", "RutaImagen",
-                "Activo", "Precio"],
             "reserva": ["OfertaFinalEleccionID", "OfertaFinalGrupoConsultoraID",
                 "OfertaFinalPremioID", "IdRango", "MetaFinal", "MontoReserva",
-                "MontoPedido", "PedidoId", "FechaRegistro", "FechaModificacion"],
+                "MontoPedido", "PedidoID", "FechaRegistro", "FechaModificacion"],
             "rango": ["OfertaFinalRangoID", "RangoInicial", "RangoFinal", "Incremental", "Descripcion"],
         }
+
+        premio_fields = ["OfertaFinalPremioID", "CUV", "Nombre", "Activo", "Precio"]
+        premio_headers = ["PremioID", "CUV", "Nombre", "Activo", "Precio"]
 
         sources = {"popup": info_popup_data, "premio": info_premios, "reserva": info_reserva, "rango": info_rango}
 
         raw_popup = [[format_value(row.get(f)) for f in headers["popup"]] for row in sources["popup"]]      
         self.table_popup.load_data(headers["popup"], raw_popup)
 
-        raw_premio = [[format_value(row.get(f)) for f in headers["premio"]] for row in sources["premio"]]
-        self.table_premio.load_data(headers["premio"], raw_premio)
+        raw_premio = [[format_value(row.get(field)) for field in premio_fields]for row in info_premios]
+        self.table_premio.load_data(premio_headers, raw_premio) 
 
         raw_reserva = [[format_value(row.get(f)) for f in headers["reserva"]] for row in sources["reserva"]]
         self.table_reserva.load_data(headers["reserva"], raw_reserva)
+
+        # Habilitar/Deshabilitar botón de eliminar reserva según disponibilidad de datos
+        if info_reserva and len(info_reserva) > 0:
+            self._current_eleccion_id = info_reserva[0].get("OfertaFinalEleccionID")
+            if self._current_eleccion_id:
+                self.btn_delete_reserva.configure(
+                    state="normal",
+                    fg_color="#EF4444",
+                    hover_color="#DC2626",
+                    text_color="#FFFFFF"
+                )
+            else:
+                self.btn_delete_reserva.configure(
+                    state="disabled",
+                    fg_color="#CCCCCC",
+                    hover_color="#BBBBBB",
+                    text_color="#888888"
+                )
+        else:
+            self._current_eleccion_id = None
+            self.btn_delete_reserva.configure(
+                state="disabled",
+                fg_color="#CCCCCC",
+                hover_color="#BBBBBB",
+                text_color="#888888"
+            )
 
         raw_rango = [[format_value(row.get(f)) for f in headers["rango"]] for row in sources["rango"]]
         self.table_rango.load_data(headers["rango"], raw_rango)
@@ -641,10 +746,10 @@ class OfertaFinalView(ctk.CTkToplevel):
         headers_map = {
             "Información de Reserva": ["OfertaFinalEleccionID", "OfertaFinalGrupoConsultoraID",
                 "OfertaFinalPremioID", "IdRango", "MetaFinal", "MontoReserva",
-                "MontoPedido", "PedidoId", "FechaRegistro", "FechaModificacion"],
+                "MontoPedido", "PedidoID", "FechaRegistro", "FechaModificacion"],
             "Información Popup": ["MetaLograda", "MontoFinal", "MontoFaltante", "EntregaInmediata",
                 "MostrarPopupReserva", "MensajePopupReserva", "MensajeError"],
-            "Premios de Oferta Final": ["OfertaFinalPremioID", "CUV", "Nombre", "RutaImagen",
+            "Premios de Oferta Final": ["PremioID", "CUV", "Nombre",
                 "Activo", "Precio"],
             "Rango de Monto": ["OfertaFinalRangoID", "RangoInicial", "RangoFinal", "Incremental", "Descripcion"]
         }
@@ -655,3 +760,278 @@ class OfertaFinalView(ctk.CTkToplevel):
         self.clipboard_clear()
         self.clipboard_append(str(value))
         self._show_status("📋 Copiado al portapapeles", "#397BB3")
+
+    def _delete_reserva_click(self):
+        if not self._current_eleccion_id:
+            return
+            
+        # Alerta de confirmación usando CustomMessageBox
+        confirm = CustomMessageBox.ask_yes_no(
+            self,
+            "Confirmar Eliminación",
+            "¿Estás seguro de que deseas eliminar este registro de reserva?\nEsta acción no se puede deshacer."
+        )
+        if not confirm:
+            return
+            
+        dbname = self.combo_dbs_tab2.get()
+        success = self.controller.delete_reserva(dbname, self._current_eleccion_id)
+        if success:
+            ToastNotification.show_success("Reserva eliminada", "El registro de reserva fue eliminado exitosamente.")
+            # Recargar los datos para refrescar las tablas
+            self._consultar_status()
+        else:
+            ToastNotification.show_error("Error", "No se pudo eliminar el registro de reserva de la base de datos.")
+
+    def _copy_sql_to_clipboard(self):
+
+        sql = (
+            "/* ============================================================"
+            "   Listar Consultoras "
+            "   ============================================================ */\n"
+            "\n"
+            "DECLARE @campaniaID INT = 202502;\n"
+            "\n"
+            "SELECT TOP 50\n"
+            "    U.CodigoUsuario,\n"
+            "    OFGC.CodigoConsultora,\n"
+            "    OFGC.OfertaFinalGrupoID,\n"
+            "    OFGC.Meta\n"
+            "FROM OfertaFinalGrupoConsultora OFGC\n"
+            "INNER JOIN Usuario U\n"
+            "    ON U.CodigoConsultora = OFGC.CodigoConsultora\n"
+            "WHERE OFGC.OfertaFinalGrupoID IN (SELECT OfertaFinalId FROM OfertaFinal WHERE campaniaID = @campaniaID)\n"
+            "  AND OFGC.Activo = 1\n"
+            "ORDER BY NEWID();\n"
+            "\n"
+            "\n"
+            "\n"
+            "\n"
+            "/* ============================================================"
+            "   Consultar  Status"
+            "   ============================================================ */\n"
+            "\n"
+            "SET NOCOUNT ON;\n"
+            "\n"
+            "DECLARE\n"
+            "    @CodigoConsultora VARCHAR(25) = '123456',\n"
+            "    @Campania INT = 202501,\n"
+            "    @PedidoID INT = 0,\n"
+            "    @OfertaFinalID INT,\n"
+            "    @IdCmProcess VARCHAR(100),\n"
+            "    @CodigoTipoOferta VARCHAR(15),\n"
+            "    @OfertaFinalRangoID INT,\n"
+            "    @OfertaFinalGrupoID INT,\n"
+            "    @OfertaFinalGrupoConsultoraID INT,\n"
+            "    @ImportePedido MONEY = 0,\n"
+            "    @MetaEsperada MONEY = 0,\n"
+            "    @MetaIncremental MONEY = 0,\n"
+            "    @MetaFinal MONEY = 0,\n"
+            "    @MetaLograda BIT = 0,\n"
+            "    @MontoFaltante MONEY = 0,\n"
+            "    @MontoFinal MONEY = 0,\n"
+            "    @EntregaInmediata BIT = 0,\n"
+            "    @MostrarPopupReserva BIT = 0,\n"
+            "    @MensajePopupReserva VARCHAR(250) = '',\n"
+            "    @MensajeError VARCHAR(250) = '',\n"
+            "    @FlagReserva INT = 0,\n"
+            "    @ExisteEleccion BIT = 0;\n"
+            "\n"
+            "-- 1. OBTENER PEDIDO\n"
+            "SELECT TOP 1\n"
+            "    @PedidoID = PW.PedidoID\n"
+            "FROM PedidoWeb PW\n"
+            "INNER JOIN Ods.Consultora C\n"
+            "    ON C.ConsultoraID = PW.ConsultoraID\n"
+            "WHERE PW.CampaniaID = @Campania\n"
+            "  AND C.Codigo = @CodigoConsultora\n"
+            "ORDER BY PW.PedidoID DESC;\n"
+            "\n"
+            "-- 2. CONFIGURACIÓN DE OFERTA FINAL\n"
+            "SELECT TOP 1\n"
+            "    @OfertaFinalID = OFI.OfertaFinalID,\n"
+            "    @EntregaInmediata = ISNULL(OFI.EntregaInmediata, 0),\n"
+            "    @CodigoTipoOferta = OFI.CodigoTipoOferta,\n"
+            "    @IdCmProcess = OFI.IdCmProcess\n"
+            "FROM OfertaFinal OFI\n"
+            "WHERE OFI.CampaniaID = @Campania\n"
+            "  AND OFI.Activo = 1\n"
+            "ORDER BY OFI.OfertaFinalID DESC;\n"
+            "\n"
+            "SELECT\n"
+            "    ISNULL(Activo, 0) AS UpsellingActivo\n"
+            "FROM OfertaFinal\n"
+            "WHERE OfertaFinalID = @OfertaFinalID;\n"
+            "\n"
+            "-- 3. GRUPO Y META DE LA CONSULTORA\n"
+            "SELECT TOP 1\n"
+            "    @OfertaFinalGrupoID = OFG.OfertaFinalGrupoID,\n"
+            "    @OfertaFinalGrupoConsultoraID = OFGC.OfertaFinalGrupoConsultoraID,\n"
+            "    @MetaEsperada = ISNULL(OFGC.Meta, 0)\n"
+            "FROM OfertaFinalGrupo OFG\n"
+            "INNER JOIN OfertaFinalGrupoConsultora OFGC\n"
+            "    ON OFGC.OfertaFinalGrupoID = OFG.OfertaFinalGrupoID\n"
+            "WHERE OFGC.CodigoConsultora = @CodigoConsultora\n"
+            "  AND OFG.OfertaFinalID = @OfertaFinalID\n"
+            "ORDER BY OFGC.OfertaFinalGrupoConsultoraID DESC;\n"
+            "\n"
+            "-- 4. CALCULAR IMPORTE DEL PEDIDO\n"
+            "IF ISNULL(@PedidoID, 0) > 0\n"
+            "   AND @OfertaFinalID IS NOT NULL\n"
+            "   AND @OfertaFinalGrupoID IS NOT NULL\n"
+            "BEGIN\n"
+            "    SET @ImportePedido = dbo.FN_ObtenerImportePedido(\n"
+            "        @PedidoID,\n"
+            "        @Campania,\n"
+            "        @OfertaFinalID,\n"
+            "        @OfertaFinalGrupoID,\n"
+            "        @EntregaInmediata\n"
+            "    );\n"
+            "END;\n"
+            "\n"
+            "SET @ImportePedido = ISNULL(@ImportePedido, 0);\n"
+            "\n"
+            "-- 5. VALIDAR SI EL PEDIDO ESTÁ EN RESERVA\n"
+            "SELECT\n"
+            "    @FlagReserva = CASE\n"
+            "        WHEN EstadoPedido = 202\n"
+            "         AND ValidacionAbierta = 0\n"
+            "            THEN 1\n"
+            "        ELSE 0\n"
+            "    END\n"
+            "FROM PedidoWeb\n"
+            "WHERE PedidoID = @PedidoID;\n"
+            "\n"
+            "SET @FlagReserva = ISNULL(@FlagReserva, 0);\n"
+            "\n"
+            "-- 6. OBTENER RANGO E INCREMENTAL\n"
+            "SELECT TOP 1\n"
+            "    @OfertaFinalRangoID = OFR.OfertaFinalRangoID,\n"
+            "    @MetaIncremental = ISNULL(OFR.Incremental, 0)\n"
+            "FROM OfertaFinalRango OFR\n"
+            "WHERE OFR.OfertaFinalID = @OfertaFinalID\n"
+            "  AND @ImportePedido BETWEEN OFR.RangoInicial AND OFR.RangoFinal\n"
+            "ORDER BY OFR.RangoInicial DESC;\n"
+            "\n"
+            "-- 7. VALIDAR SI EXISTE UNA ELECCIÓN\n"
+            "IF EXISTS (\n"
+            "    SELECT 1\n"
+            "    FROM OfertaFinalEleccion\n"
+            "    WHERE OfertaFinalGrupoConsultoraID = @OfertaFinalGrupoConsultoraID\n"
+            ")\n"
+            "BEGIN\n"
+            "    SET @ExisteEleccion = 1;\n"
+            "END;\n"
+            "\n"
+            "-- 8. CALCULAR POPUP SIN INSERTAR\n"
+            "IF @ExisteEleccion = 1\n"
+            "BEGIN\n"
+            "    SELECT TOP 1\n"
+            "        @MetaFinal = ISNULL(MetaFinal, 0)\n"
+            "    FROM OfertaFinalEleccion\n"
+            "    WHERE OfertaFinalGrupoConsultoraID = @OfertaFinalGrupoConsultoraID\n"
+            "    ORDER BY OfertaFinalEleccionID DESC;\n"
+            "\n"
+            "    SET @MostrarPopupReserva = 0;\n"
+            "END\n"
+            "ELSE\n"
+            "BEGIN\n"
+            "    SET @MetaFinal = CASE\n"
+            "        WHEN @ImportePedido + ISNULL(@MetaIncremental, 0)\n"
+            "             > ISNULL(@MetaEsperada, 0)\n"
+            "            THEN @ImportePedido + ISNULL(@MetaIncremental, 0)\n"
+            "        ELSE ISNULL(@MetaEsperada, 0)\n"
+            "    END;\n"
+            "\n"
+            "    SET @MostrarPopupReserva = CASE\n"
+            "        WHEN @FlagReserva = 1\n"
+            "         AND @ImportePedido > 0\n"
+            "         AND @OfertaFinalGrupoConsultoraID IS NOT NULL\n"
+            "            THEN 1\n"
+            "        ELSE 0\n"
+            "    END;\n"
+            "END;\n"
+            "\n"
+            "-- 9. RESULTADOS DEL CÁLCULO\n"
+            "SET @MetaFinal = ISNULL(@MetaFinal, 0);\n"
+            "\n"
+            "SET @MetaLograda = CASE\n"
+            "    WHEN @ImportePedido >= @MetaFinal\n"
+            "     AND @MetaFinal > 0\n"
+            "        THEN 1\n"
+            "    ELSE 0\n"
+            "END;\n"
+            "\n"
+            "SET @MontoFaltante = CASE\n"
+            "    WHEN @MetaLograda = 1 THEN 0\n"
+            "    WHEN @MetaFinal > @ImportePedido\n"
+            "        THEN @MetaFinal - @ImportePedido\n"
+            "    ELSE 0\n"
+            "END;\n"
+            "\n"
+            "SET @MontoFinal = @MetaFinal;\n"
+            "\n"
+            "-- 10. MENSAJE DEL POPUP\n"
+            "SELECT TOP 1\n"
+            "    @MensajePopupReserva = CASE\n"
+            "        WHEN @MetaLograda = 1\n"
+            "            THEN ISNULL(MensajePopupFelicitaciones, '')\n"
+            "        ELSE ISNULL(MensajePopup, '')\n"
+            "    END\n"
+            "FROM OfertaFinalRedaccion\n"
+            "WHERE OfertaFinalID = @OfertaFinalID;\n"
+            "\n"
+            "-- 11. PREMIOS\n"
+            "IF @OfertaFinalGrupoID IS NOT NULL\n"
+            "BEGIN\n"
+            "    EXEC dbo.OfertaFinal_ListaPremios\n"
+            "        @EntregaInmediata,\n"
+            "        @Campania,\n"
+            "        @OfertaFinalGrupoID,\n"
+            "        @CodigoTipoOferta,\n"
+            "        @IdCmProcess;\n"
+            "END;\n"
+            "\n"
+            "-- 12. INFORMACIÓN DEL POPUP\n"
+            "SELECT\n"
+            "    @MetaLograda AS MetaLograda,\n"
+            "    @MontoFinal AS MontoFinal,\n"
+            "    @MontoFaltante AS MontoFaltante,\n"
+            "    @EntregaInmediata AS EntregaInmediata,\n"
+            "    @MostrarPopupReserva AS MostrarPopupReserva,\n"
+            "    ISNULL(@MensajePopupReserva, '') AS MensajePopupReserva,\n"
+            "    ISNULL(@MensajeError, '') AS MensajeError;\n"
+            "\n"
+            "-- 13. PARTICIPACIÓN DE LA CONSULTORA\n"
+            "SELECT *\n"
+            "FROM OfertaFinalGrupoConsultora\n"
+            "WHERE OfertaFinalGrupoConsultoraID = @OfertaFinalGrupoConsultoraID;\n"
+            "\n"
+            "-- 14. RESERVA EXISTENTE\n"
+            "SELECT *\n"
+            "FROM OfertaFinalEleccion\n"
+            "WHERE OfertaFinalGrupoConsultoraID = @OfertaFinalGrupoConsultoraID\n"
+            "ORDER BY OfertaFinalEleccionID DESC;\n"
+            "\n"
+            "-- 15. RANGOS\n"
+            "SELECT *\n"
+            "FROM OfertaFinalRango\n"
+            "WHERE OfertaFinalID = @OfertaFinalID\n"
+            "ORDER BY RangoInicial;\n"
+        )
+
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(sql)
+            self.update()
+
+            ToastNotification.show_success(
+                "Script copiado",
+                "Se copiaron los queries de Listar Consultoras y Consultar Status."
+            )
+
+        except Exception as e:
+            ToastNotification.show_error(
+                "Error",
+                f"No se pudo copiar el script: {e}"
+            )
