@@ -52,37 +52,7 @@ class ChangelogView(ctk.CTkToplevel):
         
         # Frame de contenido con margenes
         content_frame = ctk.CTkFrame(main_frame, fg_color="transparent")
-        content_frame.pack(fill="both", expand=True, padx=30, pady=(24, 20))
-
-        # Título superior dinámico con el ícono empaquetado
-        title_row = ctk.CTkFrame(content_frame, fg_color="transparent")
-        title_row.pack(fill="x", pady=(0, 10))
-        
-        try:
-            icon_path = PathHelper.resource_path("images/icon/app-update.png")
-            title_icon_img = ctk.CTkImage(light_image=Image.open(icon_path), dark_image=Image.open(icon_path), size=(28, 28))
-            ctk.CTkLabel(title_row, image=title_icon_img, text="").pack(side="left", padx=(0, 12))
-        except Exception:
-            pass
-
-        # Leer versión dinámica
-        current_version = "Desconocida"
-        try:
-            version_path = PathHelper.resource_path("version.txt")
-            if not version_path.exists() and not getattr(sys, 'frozen', False):
-                version_path = Path("version.txt").resolve()
-            if version_path.exists():
-                current_version = version_path.read_text(encoding='utf-8').strip()
-        except Exception:
-            pass
-
-        self.changelog_main_title = ctk.CTkLabel(
-            title_row,
-            text=f"Cambios incluidos en la versión {current_version}",
-            font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=18),
-            text_color="#1E1E1E"
-        )
-        self.changelog_main_title.pack(side="left")
+        content_frame.pack(fill="both", expand=True, padx=25, pady=(0, 25))
         
         # Área de texto scrollable
         self.text_widget = ctk.CTkTextbox(
