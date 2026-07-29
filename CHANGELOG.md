@@ -1,3 +1,15 @@
+# ToolsDeveloperSB 1.8.21
+29 de Julio, 2026
+
+## ✨ Novedades
+* **Validador Oferta Final:** Eliminación segura de registros de reserva directamente desde la tabla con confirmación modal.
+* **Copiado SQL:** Botón en la cabecera para copiar al portapapeles el script en diferentes modulos del menu.
+* **AWS Secrets:** Ajustes y correcciones en la carga y selección de entornos de secretos.
+
+## 🚀 Mejoras y Correcciones
+* **Tablas en Pestañas (Tabs):** Corrección del recálculo automático del ancho de columnas al cambiar entre pestañas.
+* **Otras correcciones:** Mejoras generales en el rendimiento y la estabilidad de la aplicación.
+
 # ToolsDeveloperSB 1.8.20
 17 de Julio, 2026
 
