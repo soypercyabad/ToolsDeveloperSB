@@ -8,6 +8,7 @@
 
 ## 🚀 Mejoras y Correcciones
 * **Tablas en Pestañas (Tabs):** Corrección del recálculo automático del ancho de columnas al cambiar entre pestañas.
+* **Tablas** Corrección en el llamado del menu contextualde las tablas.
 * **Otras correcciones:** Mejoras generales en el rendimiento y la estabilidad de la aplicación.
 
 # ToolsDeveloperSB 1.8.20
