@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from tkinter import ttk
 
 import customtkinter as ctk
 
@@ -46,8 +47,35 @@ class AwsSecretsView(ctk.CTkToplevel):
         Helpers.set_window_icon(self)
 
         self._load_icons()
+        self._configure_combobox_style()
         self._build_ui()
         self.after(100, lambda: Helpers.center_window(self))
+
+    def _configure_combobox_style(self):
+        style = ttk.Style(self)
+        style.theme_use("clam")
+        style.configure(
+            "Rounded.TCombobox",
+            fieldbackground=Theme.INPUT_BG,
+            background=Theme.INPUT_BG,
+            foreground=Theme.TEXT,
+            arrowcolor=Theme.ARROW_COLOR,
+            borderwidth=0,
+            relief="flat",
+            padding=(8, 5),
+        )
+        style.map(
+            "Rounded.TCombobox",
+            fieldbackground=[("readonly", Theme.INPUT_BG), ("disabled", "#D8D8D8")],
+            foreground=[("readonly", Theme.TEXT), ("disabled", "#888888")],
+            selectbackground=[("readonly", Theme.INPUT_BG)],
+            selectforeground=[("readonly", Theme.TEXT)],
+        )
+        self.option_add("*TCombobox*Listbox.font", (Theme.FONT_MEDIUM, 11))
+        self.option_add("*TCombobox*Listbox.background", Theme.INPUT_BG)
+        self.option_add("*TCombobox*Listbox.foreground", Theme.TEXT)
+        self.option_add("*TCombobox*Listbox.selectBackground", "#E0D4F0")
+        self.option_add("*TCombobox*Listbox.selectForeground", Theme.TEXT)
 
     # ══════════════════════════════════════════════════════════════════════════
     #  Icons
@@ -225,6 +253,17 @@ class AwsSecretsView(ctk.CTkToplevel):
         )
         self.cred_status.grid(row=2, column=0, sticky="w", padx=18, pady=(0, 14))
 
+        self.project_loader = ctk.CTkProgressBar(
+            card,
+            mode="indeterminate",
+            height=4,
+            corner_radius=2,
+            progress_color=Theme.FG_ACCENT,
+            fg_color="#E5E7EB",
+        )
+        self.project_loader.grid(row=3, column=0, sticky="ew", padx=18, pady=(0, 12))
+        self.project_loader.grid_remove()
+
     # ── Card Proyecto / Entorno ───────────────────────────────────────────────
 
     def _build_project_card(self, parent):
@@ -239,24 +278,26 @@ class AwsSecretsView(ctk.CTkToplevel):
             text_color=Theme.TEXT, anchor="w",
         ).grid(row=0, column=0, sticky="w", padx=18, pady=(14, 8))
 
-        # Botones de dominio
-        btn_row = ctk.CTkFrame(card, fg_color="transparent")
-        btn_row.grid(row=1, column=0, sticky="ew", padx=18)
-        btn_row.grid_columnconfigure(0, weight=1)
-        btn_row.grid_columnconfigure(1, weight=1)
+        # Selector de proyecto con estilo Rounded.TCombobox
+        self.project_var = ctk.StringVar(value="Selecciona un proyecto...")
+        project_wrapper = ctk.CTkFrame(
+            card, fg_color=Theme.INPUT_BG, corner_radius=8,
+            height=36, border_width=2, border_color=Theme.INPUT_BORDER,
+        )
+        project_wrapper.grid(row=1, column=0, sticky="ew", padx=18)
+        project_wrapper.pack_propagate(False)
 
-        self.domain_buttons: dict = {}
-        for idx, domain in enumerate(self.controller.get_domains()):
-            btn = ctk.CTkButton(
-                btn_row, text=domain, height=34, corner_radius=8,
-                font=ctk.CTkFont(family=Theme.FONT_SEMIBOLD, size=13),
-                fg_color="#DDDDDD", hover_color="#CFCFCF", text_color="#999999",
-                state="disabled",
-                command=lambda v=domain: self._select_domain(v),
-            )
-            btn.grid(row=0, column=idx, sticky="ew",
-                     padx=(0, 4) if idx == 0 else (4, 0))
-            self.domain_buttons[domain] = btn
+        self.project_menu = ttk.Combobox(
+            project_wrapper,
+            textvariable=self.project_var,
+            values=["Selecciona un proyecto..."],
+            font=(Theme.FONT_MEDIUM, 11),
+            state="disabled",
+            height=10,
+            style="Rounded.TCombobox",
+        )
+        self.project_menu.bind("<<ComboboxSelected>>", lambda _e: self._select_domain(self.project_var.get()))
+        self.project_menu.pack(fill="both", expand=True, padx=4, pady=4)
 
         ctk.CTkLabel(
             card, text="Lista de entorno",
@@ -493,11 +534,14 @@ class AwsSecretsView(ctk.CTkToplevel):
             widget.destroy()
         self.env_buttons.clear()
 
-        num_envs = len(envs)
-        for idx in range(num_envs):
-            self.env_container.grid_columnconfigure(idx, weight=1)
+        max_cols = 5
+        cols = min(len(envs), max_cols)
+        for c in range(12):
+            self.env_container.grid_columnconfigure(c, weight=1 if c < cols else 0)
 
         for idx, env in enumerate(envs):
+            row = idx // max_cols
+            col = idx % max_cols
             is_placeholder = env == "-"
             btn_state = "disabled" if state == "disabled" or is_placeholder else "normal"
             is_active = (env == self.current_env) and not is_placeholder
@@ -511,7 +555,11 @@ class AwsSecretsView(ctk.CTkToplevel):
                 state=btn_state,
                 command=lambda v=env: self._on_env_click(v)
             )
-            btn.grid(row=0, column=idx, sticky="ew", padx=(0, 4) if idx < num_envs - 1 else (0, 0))
+            btn.grid(
+                row=row, column=col, sticky="ew",
+                padx=(0, 4) if col < cols - 1 else (0, 0),
+                pady=(0, 4) if row == 0 and len(envs) > max_cols else (0, 0),
+            )
             self.env_buttons[env] = btn
 
     def _sync_env_colors(self):
@@ -571,21 +619,47 @@ class AwsSecretsView(ctk.CTkToplevel):
         self.cred_form.grid_remove()
         self.connected_box.grid()
         self.cred_status.configure(
-            text="Acceso autorizado. | Conexión AWS activa.", text_color="#15803D",
+            text="Acceso autorizado. | Listando proyectos desde AWS, por favor espera...",
+            text_color="#B45309",
         )
         self.validate_button.configure(text="Validar Acceso", state="normal")
 
-        # Habilitar botones de dominio
-        for btn in self.domain_buttons.values():
-            btn.configure(state="normal")
-
         self.selection_status.configure(
-            text="Selecciona el proyecto y el entorno.", text_color="#15803D",
+            text="Cargando carpetas desde AWS...", text_color="#6B7280",
         )
-        self._set_footer("*Credenciales válidas. Selecciona proyecto y entorno.", "#15803D")
-
+        self.project_loader.grid()
+        self.project_loader.start()
+        self._set_footer("*Credenciales válidas. Cargando proyectos...", "#6B7280")
         ToastNotification.show_success("AWS validado", "Credenciales autorizadas correctamente.")
-        self._select_domain(self.controller.get_domains()[0])
+
+        def _worker():
+            try:
+                self.controller.preload_secrets()
+                projects = self.controller.get_projects()
+                self.after(0, lambda p=projects: self._on_projects_loaded(p))
+            except Exception as exc:
+                self.after(0, lambda e=exc: ToastNotification.show_error("Error al listar", str(e)))
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_projects_loaded(self, projects: list[str]):
+        self.project_loader.stop()
+        self.project_loader.grid_remove()
+        self.cred_status.configure(
+            text="Acceso autorizado. | Conexión AWS activa.", text_color="#15803D",
+        )
+        if not projects:
+            self.selection_status.configure(text="No se encontraron carpetas en AWS.", text_color="#B91C1C")
+            return
+        self.project_menu.configure(
+            values=projects,
+            state="readonly",
+        )
+        self.project_var.set("Selecciona un proyecto...")
+        self.selection_status.configure(
+            text=f"{len(projects)} proyectos disponibles. Selecciona uno.", text_color="#15803D",
+        )
+        self._set_footer("*Selecciona un proyecto para ver sus entornos.", "#15803D")
 
     def _on_validate_fail(self, exc: Exception):
         self.aws_validated = False
@@ -636,29 +710,30 @@ class AwsSecretsView(ctk.CTkToplevel):
     # ══════════════════════════════════════════════════════════════════════════
 
     def _disable_domains(self):
-        for btn in self.domain_buttons.values():
-            btn.configure(state="disabled", fg_color="#DDDDDD",
-                          hover_color="#CFCFCF", text_color="#999999")
+        self.project_var.set("Selecciona un proyecto...")
+        self.project_menu.configure(
+            values=["Selecciona un proyecto..."],
+            state="disabled",
+        )
         self._update_env_selector(list(self.env_buttons.keys()) if self.env_buttons else ["-"], state="disabled")
 
     def _select_domain(self, domain: str):
-        if not self.aws_validated:
+        if not self.aws_validated or domain == "Selecciona un proyecto...":
             return
         self.selected_domain = domain
-        for d, btn in self.domain_buttons.items():
-            if d == domain:
-                btn.configure(fg_color=Theme.FG_ACCENT, hover_color="#4F2E95",
-                              text_color="#FFFFFF", state="normal")
-            else:
-                btn.configure(fg_color="#E4E4E4", hover_color="#D8D8D8",
-                              text_color=Theme.TEXT, state="normal")
+        self._clear_list()
+        self._reset_detail()
+
         envs = self.controller.get_env_options(domain)
-        self.current_env = envs[0]
+        self.current_env = ""
         self._update_env_selector(envs, state="normal")
         self.selection_status.configure(
-            text=f"Proyecto activo: {domain}", text_color="#6B7280",
+            text=f"Proyecto activo: {domain} · Selecciona un entorno.", text_color="#15803D",
         )
-        self._refresh_secrets(envs[0])
+        self.list_info_label.configure(
+            text=f"{domain} · Selecciona un entorno para listar secretos."
+        )
+        self._set_footer(f"*Proyecto {domain} seleccionado. Elige un entorno.", "#6B7280")
 
     def _on_env_click(self, env: str):
         self.current_env = env

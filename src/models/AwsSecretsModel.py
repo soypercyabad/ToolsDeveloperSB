@@ -23,6 +23,7 @@ class AwsSecretsModel:
     def __init__(self, region_name: str | None = None):
         self.region_name = region_name or Config.AWS_REGION
         self._client = None
+        self._cached_secrets: list[str] | None = None
 
     def set_credentials(self, access_key: str, secret_key: str) -> None:
         access_key = (access_key or "").strip()
@@ -37,6 +38,7 @@ class AwsSecretsModel:
             aws_access_key_id=access_key,
             aws_secret_access_key=secret_key,
         )
+        self._cached_secrets = None
 
     def validate_credentials(self) -> dict:
         client = self._get_client()
@@ -52,6 +54,26 @@ class AwsSecretsModel:
             raise self._map_client_error(exc) from exc
         except BotoCoreError as exc:
             raise AwsSecretsError("No se pudo conectar con AWS Secrets Manager.") from exc
+
+    def list_all_secrets(self, force_refresh: bool = False) -> list[str]:
+        if self._cached_secrets is not None and not force_refresh:
+            return self._cached_secrets
+
+        client = self._get_client()
+        names: list[str] = []
+        try:
+            paginator = client.get_paginator("list_secrets")
+            for page in paginator.paginate():
+                for entry in page.get("SecretList", []):
+                    name = entry.get("Name")
+                    if name:
+                        names.append(name)
+            self._cached_secrets = sorted(set(names))
+            return self._cached_secrets
+        except ClientError as exc:
+            raise self._map_client_error(exc) from exc
+        except BotoCoreError as exc:
+            raise AwsSecretsError("Error de red al listar secretos en AWS.") from exc
 
     def get_secret_value(self, secret_id: str) -> dict:
         client = self._get_client()
